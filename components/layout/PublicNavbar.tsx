@@ -64,7 +64,7 @@ export default function PublicNavbar() {
             { name: "AI Learning Assistant", href: "/ai-assistant" },
             { name: "Examination Preparation", href: "/exam-prep" },
             { name: "Online Tutoring", href: "/tutoring" },
-            { name: "Study Materials / Shop", href: "/library" }, // ADDED SHOP LINK
+            { name: "Study Materials / Shop", href: "/shop" }, // FIXED LINK
           ]
         }
       ]
