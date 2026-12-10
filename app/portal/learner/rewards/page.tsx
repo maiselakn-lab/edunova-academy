@@ -1,73 +1,55 @@
 "use client";
+import Link from "next/link";
+import { ArrowLeft, Award, Star, Target, Heart, Shield } from "lucide-react";
 
-import { useState, useEffect } from 'react';
-import { Award, Star, Target, Heart } from 'lucide-react';
-
-export default function Rewards() {
-  const [data, setData] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchRewards = async () => {
-      const token = localStorage.getItem('edunova_token');
-      try {
-        const response = await fetch('https://edunova-academy-qkk5.onrender.com/api/learner/rewards', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (response.ok) {
-          setData(await response.json());
-        }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchRewards();
-  }, []);
-
-  if (isLoading) return <div className="p-8 text-gray-500">Loading rewards...</div>;
-
-  const iconMap: any = {
-    award: <Award className="text-brand-royal" size={32} />,
-    star: <Star className="text-brand-gold" size={32} />,
-    heart: <Heart className="text-brand-teal" size={32} />,
-  };
-
+export default function RewardsPage() {
   return (
-    <div>
-      <h1 className="text-3xl font-serif font-bold text-brand-navy mb-6">My Rewards</h1>
+    <div className="p-8 max-w-5xl mx-auto">
+      <Link href="/portal/learner" className="inline-flex items-center gap-2 text-gray-500 hover:text-[#0B132B] font-bold mb-6">
+        <ArrowLeft size={16} /> Back to Dashboard
+      </Link>
       
-      {/* Stats Row */}
-      <div className="grid md:grid-cols-3 gap-6 mb-8">
-        <div className="bg-brand-gold/10 border border-brand-gold/30 p-6 rounded-xl text-center">
-          <Star className="text-brand-gold mx-auto mb-2" size={40} />
-          <p className="text-4xl font-bold text-brand-navy">{data?.reward_points}</p>
-          <p className="text-sm text-gray-500 font-medium">Reward Points</p>
+      <div className="mb-8">
+        <h1 className="text-3xl font-serif font-bold text-[#0B132B]">My Rewards</h1>
+        <p className="text-gray-500 mt-1">Earn points for attendance and academic excellence.</p>
+      </div>
+
+      {/* Top Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="bg-gradient-to-br from-[#0B132B] to-blue-900 p-8 rounded-2xl shadow-lg text-white text-center">
+          <Star size={40} className="mx-auto text-[#D4AF37] mb-4" />
+          <p className="text-4xl font-bold mb-1">450</p>
+          <p className="text-blue-200 font-medium">Reward Points</p>
         </div>
-        <div className="bg-brand-teal/10 border border-brand-teal/30 p-6 rounded-xl text-center">
-          <Target className="text-brand-teal mx-auto mb-2" size={40} />
-          <p className="text-4xl font-bold text-brand-navy">{data?.attendance_streak}</p>
-          <p className="text-sm text-gray-500 font-medium">Day Streak</p>
+        <div className="bg-white border border-gray-100 p-8 rounded-2xl shadow-sm text-center">
+          <Target size={40} className="mx-auto text-green-500 mb-4" />
+          <p className="text-4xl font-bold text-[#0B132B] mb-1">12</p>
+          <p className="text-gray-500 font-medium">Day Streak</p>
         </div>
-        <div className="bg-brand-royal/10 border border-brand-royal/30 p-6 rounded-xl text-center">
-          <Award className="text-brand-royal mx-auto mb-2" size={40} />
-          <p className="text-4xl font-bold text-brand-navy">{data?.badges_earned}</p>
-          <p className="text-sm text-gray-500 font-medium">Badges Earned</p>
+        <div className="bg-white border border-gray-100 p-8 rounded-2xl shadow-sm text-center">
+          <Award size={40} className="mx-auto text-[#D4AF37] mb-4" />
+          <p className="text-4xl font-bold text-[#0B132B] mb-1">3</p>
+          <p className="text-gray-500 font-medium">Badges Earned</p>
         </div>
       </div>
 
-      {/* Recent Badges */}
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
-        <h2 className="text-xl font-bold text-brand-navy mb-6">Recent Badges</h2>
-        <div className="grid md:grid-cols-3 gap-4">
-          {data?.recent_badges?.map((badge: any, i: number) => (
-            <div key={i} className="flex flex-col items-center text-center p-6 bg-brand-grey rounded-lg border border-gray-200">
-              <div className="mb-3">{iconMap[badge.icon] || <Award size={32} />}</div>
-              <h3 className="font-bold text-brand-navy">{badge.name}</h3>
-              <p className="text-xs text-gray-500 mt-1">{badge.description}</p>
-            </div>
-          ))}
+      {/* Badges Grid */}
+      <h2 className="text-xl font-bold text-[#0B132B] mb-4">Recent Badges</h2>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm text-center hover:-translate-y-1 transition-transform">
+          <div className="w-20 h-20 mx-auto bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mb-4"><Shield size={36} /></div>
+          <h3 className="font-bold text-[#0B132B] mb-1">Perfect Attendance</h3>
+          <p className="text-sm text-gray-500">Attended 10 classes in a row.</p>
+        </div>
+        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm text-center hover:-translate-y-1 transition-transform">
+          <div className="w-20 h-20 mx-auto bg-yellow-50 text-yellow-500 rounded-full flex items-center justify-center mb-4"><Star size={36} /></div>
+          <h3 className="font-bold text-[#0B132B] mb-1">Maths Master</h3>
+          <p className="text-sm text-gray-500">Scored 90%+ on a Maths test.</p>
+        </div>
+        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm text-center hover:-translate-y-1 transition-transform">
+          <div className="w-20 h-20 mx-auto bg-green-50 text-green-500 rounded-full flex items-center justify-center mb-4"><Heart size={36} /></div>
+          <h3 className="font-bold text-[#0B132B] mb-1">Helping Hand</h3>
+          <p className="text-sm text-gray-500">Answered 5 questions in the community forum.</p>
         </div>
       </div>
     </div>
