@@ -137,7 +137,6 @@ class ResourceCreate(BaseModel):
     category: str
     file_url: str
 
-# --- NEW: ENQUIRY MODELS ---
 class TutoringEnquiryCreate(BaseModel):
     parent_name: str
     email: str
@@ -189,6 +188,45 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
 @app.get("/")
 def read_root():
     return {"status": "Online", "message": "Welcome to the THINK EduNova API."}
+
+# --- PUBLIC TUTOR DIRECTORY ---
+
+@app.get("/api/public/tutors")
+def get_public_tutors(db: Session = Depends(get_db)):
+    # In a production app, this would query the User table for role="tutor"
+    # For now, we return this mock data so the frontend displays perfectly.
+    return [
+        {
+            "id": 1,
+            "name": "Mr. T. Nkosi",
+            "subject": "Mathematics",
+            "grade": "Grade 10 - 12",
+            "rating": 4.9,
+            "reviews": 124,
+            "bio": "Expert in Calculus and Algebra with 8 years of experience.",
+            "image_url": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop"
+        },
+        {
+            "id": 2,
+            "name": "Mrs. K. Zulu",
+            "subject": "English Home Language",
+            "grade": "Grade 8 - 12",
+            "rating": 4.8,
+            "reviews": 89,
+            "bio": "Passionate about literature and essay writing. Cambridge certified.",
+            "image_url": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=200&auto=format&fit=crop"
+        },
+        {
+            "id": 3,
+            "name": "Dr. A. Smith",
+            "subject": "Physical Sciences",
+            "grade": "Grade 10 - 12",
+            "rating": 5.0,
+            "reviews": 210,
+            "bio": "PhD in Physics. I make complex mechanics and chemistry simple.",
+            "image_url": "https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?q=80&w=200&auto=format&fit=crop"
+        }
+    ]
 
 # --- SCHOOLS ---
 
