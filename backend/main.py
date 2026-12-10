@@ -137,6 +137,26 @@ class ResourceCreate(BaseModel):
     category: str
     file_url: str
 
+# --- NEW: ENQUIRY MODELS ---
+class TutoringEnquiryCreate(BaseModel):
+    parent_name: str
+    email: str
+    phone: str
+    num_learners: int
+    curriculum: str
+    lesson_type: str
+    details: str
+
+class SchoolEnquiryCreate(BaseModel):
+    school_name: str
+    contact_name: str
+    email: str
+    phone: str
+    grades: str
+    learner_count: str
+    curriculum: str
+    requirements: str
+
 # --- HELPER FUNCTIONS ---
 
 def create_access_token(data: dict):
@@ -406,7 +426,7 @@ def get_learner_rewards(current_user: models.User = Depends(get_current_user), d
         ]
     }
 
-# --- NEW: LEARNER RESOURCES ---
+# --- LEARNER RESOURCES ---
 
 @app.get("/api/learner/resources")
 def get_learner_resources(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -798,6 +818,24 @@ def create_donation(donation: DonationRequest):
         "payment_url": mock_gateway_url,
         "message": "Redirecting to payment gateway..."
     }
+
+# --- TUTORING & SCHOOL ENQUIRIES ---
+
+@app.post("/api/tutoring/enquiry")
+def submit_tutoring_enquiry(enquiry: TutoringEnquiryCreate, db: Session = Depends(get_db)):
+    new_enquiry = models.TutoringEnquiry(**enquiry.dict())
+    db.add(new_enquiry)
+    db.commit()
+    db.refresh(new_enquiry)
+    return {"message": "Enquiry submitted successfully", "id": new_enquiry.id}
+
+@app.post("/api/schools/enquiry")
+def submit_school_enquiry(enquiry: SchoolEnquiryCreate, db: Session = Depends(get_db)):
+    new_enquiry = models.SchoolEnquiry(**enquiry.dict())
+    db.add(new_enquiry)
+    db.commit()
+    db.refresh(new_enquiry)
+    return {"message": "School enquiry submitted successfully", "id": new_enquiry.id}
 
 # --- AI TUTOR ---
 

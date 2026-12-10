@@ -112,7 +112,7 @@ class Enrolment(Base):
     student = relationship("User")
     course = relationship("Course")
 
-# --- NEW: RESOURCES & NOTES ---
+# --- RESOURCES & NOTES ---
 class Resource(Base):
     __tablename__ = "resources"
     id = Column(Integer, primary_key=True, index=True)
@@ -120,6 +120,34 @@ class Resource(Base):
     description = Column(String, nullable=True)
     subject = Column(String, index=True)
     grade = Column(String, index=True)
-    category = Column(String) # e.g., "Study Notes", "Past Papers", "Workbooks"
-    file_url = Column(String) # Link to PDF
+    category = Column(String)
+    file_url = Column(String)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+# --- NEW: TUTORING ENQUIRIES ---
+class TutoringEnquiry(Base):
+    __tablename__ = "tutoring_enquiries"
+    id = Column(Integer, primary_key=True, index=True)
+    parent_name = Column(String)
+    email = Column(String)
+    phone = Column(String)
+    num_learners = Column(Integer)
+    curriculum = Column(String)
+    lesson_type = Column(String)
+    details = Column(String)
+    status = Column(String, default="pending")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+# --- NEW: SCHOOL ENQUIRIES (B2B) ---
+class SchoolEnquiry(Base):
+    __tablename__ = "school_enquiries"
+    id = Column(Integer, primary_key=True, index=True)
+    school_name = Column(String)
+    contact_name = Column(String)
+    email = Column(String)
+    phone = Column(String)
+    grades = Column(String)
+    learner_count = Column(String)
+    curriculum = Column(String)
+    requirements = Column(String)
     created_at = Column(DateTime, default=datetime.utcnow)

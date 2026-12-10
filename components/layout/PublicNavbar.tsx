@@ -64,6 +64,7 @@ export default function PublicNavbar() {
             { name: "AI Learning Assistant", href: "/ai-assistant" },
             { name: "Examination Preparation", href: "/exam-prep" },
             { name: "Online Tutoring", href: "/tutoring" },
+            { name: "Study Materials / Shop", href: "/library" }, // ADDED SHOP LINK
           ]
         }
       ]
@@ -132,13 +133,12 @@ export default function PublicNavbar() {
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-24">
           
-          {/* Logo Area - Cleaned up and flex-shrink-0 applied */}
+          {/* Logo Area */}
           <div className="flex-shrink-0 flex items-center">
             <Link href="/">
               <img 
                 src="/logo.png" 
                 alt="Think EduNova Academy Logo" 
-                // Using 'mix-blend-multiply' to remove white boxes if the PNG has a white background
                 className="h-16 md:h-20 w-auto object-contain mix-blend-multiply" 
               />
             </Link>
@@ -254,7 +254,7 @@ export default function PublicNavbar() {
             </Link>
           </nav>
 
-          {/* 3. The Gold CTA Block - Fixed to touch top and bottom */}
+          {/* 3. The Gold CTA Block */}
           <div className="hidden lg:flex h-full">
             <Link href="/register" className="bg-brand-gold hover:bg-yellow-600 text-brand-navy font-bold text-sm px-10 flex items-center justify-center transition-colors h-full">
               Apply Now
