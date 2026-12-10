@@ -126,9 +126,16 @@ class CourseCreate(BaseModel):
     faculty: str
     price: int
 
-# --- NEW: Donation Request Model ---
 class DonationRequest(BaseModel):
     amount: float
+
+class ResourceCreate(BaseModel):
+    title: str
+    description: str
+    subject: str
+    grade: str
+    category: str
+    file_url: str
 
 # --- HELPER FUNCTIONS ---
 
@@ -398,6 +405,28 @@ def get_learner_rewards(current_user: models.User = Depends(get_current_user), d
             {"name": "Helping Hand", "description": "Answered 5 questions in the community forum", "icon": "heart"}
         ]
     }
+
+# --- NEW: LEARNER RESOURCES ---
+
+@app.get("/api/learner/resources")
+def get_learner_resources(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if current_user.role not in ["learner", "student"]:
+        raise HTTPException(status_code=403, detail="Access denied. Learner access only.")
+    resources = db.query(models.Resource).order_by(models.Resource.created_at.desc()).all()
+    return resources
+
+@app.post("/api/admin/resources")
+def create_resource(resource: ResourceCreate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Admin access only.")
+    new_resource = models.Resource(
+        title=resource.title, description=resource.description, subject=resource.subject,
+        grade=resource.grade, category=resource.category, file_url=resource.file_url
+    )
+    db.add(new_resource)
+    db.commit()
+    db.refresh(new_resource)
+    return {"message": "Resource added successfully", "id": new_resource.id}
 
 # --- PARENT-CHILD LINKING ---
 
@@ -756,14 +785,12 @@ def book_consultation(contact: ContactCreate, db: Session = Depends(get_db)):
     print(f"Research Booking: {contact.name} ({contact.email}) - {contact.subject}")
     return {"message": "Consultation booked successfully. We will contact you soon."}
 
-# --- DONATIONS (NEW) ---
+# --- DONATIONS ---
 
 @app.post("/api/donate")
 def create_donation(donation: DonationRequest):
     print(f"Received donation intention for R {donation.amount}")
     
-    # MOCK PAYMENT GATEWAY REDIRECT
-    # In production, replace this with PayFast, Yoco, or Ozow API integration.
     mock_gateway_url = f"https://edunova-academy-rho.vercel.app/donate/success?amount={donation.amount}"
     
     return {

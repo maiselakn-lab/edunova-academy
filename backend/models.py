@@ -111,3 +111,15 @@ class Enrolment(Base):
 
     student = relationship("User")
     course = relationship("Course")
+
+# --- NEW: RESOURCES & NOTES ---
+class Resource(Base):
+    __tablename__ = "resources"
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String, index=True)
+    description = Column(String, nullable=True)
+    subject = Column(String, index=True)
+    grade = Column(String, index=True)
+    category = Column(String) # e.g., "Study Notes", "Past Papers", "Workbooks"
+    file_url = Column(String) # Link to PDF
+    created_at = Column(DateTime, default=datetime.utcnow)
