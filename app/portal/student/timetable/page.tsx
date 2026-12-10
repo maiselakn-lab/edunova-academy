@@ -1,29 +1,41 @@
-export default function Timetable() {
-  const schedule = [
-    { time: "14:00", Mon: "Mathematics", Tue: "Physics", Wed: "Maths", Thu: "Biology", Fri: "English" },
-    { time: "15:00", Mon: "Physics", Tue: "Maths", Wed: "Chemistry", Thu: "English", Fri: "Maths" },
-    { time: "16:00", Mon: "English", Tue: "Bio", Wed: "Maths", Thu: "Physics", Fri: "Bio" },
+"use client";
+import Link from "next/link";
+import { ArrowLeft, Calendar as CalendarIcon, Clock, AlertCircle, PlayCircle } from "lucide-react";
+
+export default function StudentTimetablePage() {
+  const events = [
+    { id: 1, date: "Mon, Mar 16", title: "Mathematics Test", time: "10:00 - 11:30", type: "exam" },
+    { id: 2, date: "Tue, Mar 17", title: "English Literature Class", time: "14:00 - 15:00", type: "class" },
+    { id: 3, date: "Wed, Mar 18", title: "Natural Sciences Homework Due", time: "Before 17:00", type: "homework" },
   ];
 
   return (
-    <div>
-      <h1 className="text-3xl font-serif font-bold text-brand-navy mb-6">My Timetable</h1>
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 overflow-x-auto">
-        <div className="grid grid-cols-6 gap-4 min-w-[800px]">
-          <div className="font-bold text-gray-500 uppercase text-xs tracking-wider py-2">Time</div>
-          {["Mon", "Tue", "Wed", "Thu", "Fri"].map(day => (
-            <div key={day} className="font-bold text-brand-navy text-center py-2 border-b border-gray-200">{day}</div>
-          ))}
-          
-          {schedule.map((row, i) => (
-            <>
-              <div key={`time-${i}`} className="py-4 font-bold text-sm text-gray-500">{row.time}</div>
-              <div className="bg-brand-royal/10 border border-brand-royal/20 rounded-lg p-3 text-center text-sm font-bold text-brand-royal mb-2">{row.Mon}</div>
-              <div className="bg-brand-sky/10 border border-brand-sky/20 rounded-lg p-3 text-center text-sm font-bold text-brand-sky mb-2">{row.Tue}</div>
-              <div className="bg-brand-teal/10 border border-brand-teal/20 rounded-lg p-3 text-center text-sm font-bold text-brand-teal mb-2">{row.Wed}</div>
-              <div className="bg-brand-gold/10 border border-brand-gold/20 rounded-lg p-3 text-center text-sm font-bold text-brand-gold mb-2">{row.Thu}</div>
-              <div className="bg-brand-navy/10 border border-brand-navy/20 rounded-lg p-3 text-center text-sm font-bold text-brand-navy mb-2">{row.Fri}</div>
-            </>
+    <div className="p-8 max-w-4xl mx-auto">
+      <Link href="/portal/student" className="inline-flex items-center gap-2 text-gray-500 hover:text-[#0B132B] font-bold mb-6 transition-colors">
+        <ArrowLeft size={16} /> Back to Dashboard
+      </Link>
+      
+      <div className="mb-8">
+        <h1 className="text-3xl font-serif font-bold text-[#0B132B]">My Timetable</h1>
+        <p className="text-gray-500 mt-1">Stay on top of your classes, tests, and deadlines.</p>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+        <h2 className="text-xl font-bold text-[#0B132B] mb-6 flex items-center gap-2"><CalendarIcon size={20}/> This Week</h2>
+        <div className="space-y-4">
+          {events.map((event) => (
+            <div key={event.id} className="flex flex-col md:flex-row md:items-center gap-4 p-4 rounded-xl border border-gray-100 bg-gray-50 hover:bg-white transition-colors">
+              <div className="w-24 shrink-0 font-bold text-[#0B132B]">{event.date}</div>
+              <div className="flex-grow border-l-4 border-[#D4AF37] pl-4">
+                <h3 className="font-bold text-[#0B132B] text-lg">{event.title}</h3>
+                <p className="text-sm text-gray-500 flex items-center gap-1 mt-1"><Clock size={14}/> {event.time}</p>
+              </div>
+              <div className="shrink-0">
+                {event.type === 'exam' && <span className="text-xs font-bold px-3 py-1 bg-red-100 text-red-700 rounded-full flex items-center gap-1"><AlertCircle size={12}/> Exam</span>}
+                {event.type === 'class' && <span className="text-xs font-bold px-3 py-1 bg-blue-100 text-blue-700 rounded-full flex items-center gap-1"><PlayCircle size={12}/> Live Class</span>}
+                {event.type === 'homework' && <span className="text-xs font-bold px-3 py-1 bg-orange-100 text-orange-700 rounded-full">Deadline</span>}
+              </div>
+            </div>
           ))}
         </div>
       </div>
