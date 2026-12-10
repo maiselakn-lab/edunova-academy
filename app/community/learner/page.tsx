@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import PublicNavbar from '@/components/layout/PublicNavbar';
-import { ArrowRight, Search, Plus, FileText, Download, MessageCircle, ThumbsUp, ShieldCheck, Filter, Loader2, X } from 'lucide-react';
+import { ArrowLeft, Search, Plus, MessageCircle, ThumbsUp, ShieldCheck, Loader2, X, Bot, PenTool, HelpCircle } from 'lucide-react';
 
 export default function LearnerCommunity() {
   const [posts, setPosts] = useState<any[]>([]);
@@ -49,8 +49,13 @@ export default function LearnerCommunity() {
       <div className="bg-brand-navy py-12 text-white">
         <div className="max-w-[1400px] mx-auto px-6 sm:px-12 lg:px-16 flex flex-col md:flex-row justify-between items-center gap-6">
           <div>
-            <Link href="/community" className="text-brand-gold text-sm font-bold hover:underline mb-2 inline-block">&larr; Back to Community Hub</Link>
-            <h1 className="text-3xl font-serif font-bold text-white">Learner Community</h1>
+            <Link href="/community" className="text-brand-gold text-sm font-bold hover:underline mb-2 inline-block flex items-center gap-1">
+              <ArrowLeft size={16}/> Back to Community Hub
+            </Link>
+            <h1 className="text-3xl font-serif font-bold text-white flex items-center gap-3">
+              Learner Community
+              <span className="bg-brand-teal text-brand-navy text-xs font-bold px-3 py-1 rounded-full">Safeguarded</span>
+            </h1>
           </div>
           <button onClick={() => setShowCreateModal(true)} className="bg-brand-gold text-brand-navy px-6 py-3 rounded-sm font-bold flex items-center gap-2 hover:bg-yellow-500 transition-colors shadow-lg">
             <Plus size={18} /> Create New Post
@@ -60,20 +65,50 @@ export default function LearnerCommunity() {
 
       <div className="max-w-[1400px] mx-auto px-6 sm:px-12 lg:px-16 py-12 w-full grid grid-cols-1 lg:grid-cols-4 gap-8">
         
+        {/* Left Sidebar */}
         <div className="lg:col-span-1 space-y-6">
+          
+          {/* Categories */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <h3 className="font-bold text-brand-navy mb-4 text-sm uppercase tracking-wider">Categories</h3>
             <ul className="space-y-2">
               <li><button className="w-full text-left flex items-center justify-between text-brand-royal font-bold bg-brand-royal/5 px-3 py-2 rounded"><span>All Posts</span> <span>{posts.length}</span></button></li>
             </ul>
           </div>
-          <div className="bg-brand-navy p-6 rounded-xl shadow-sm text-white text-sm">
-            <ShieldCheck className="text-brand-teal mb-3" size={24} />
-            <h3 className="font-bold mb-2">Safe Space</h3>
-            <p className="text-gray-400 text-xs leading-relaxed">This community is monitored 24/7. Do not share personal information.</p>
+
+          {/* AI Assistant Widget */}
+          <div className="bg-gradient-to-br from-brand-navy to-blue-900 rounded-xl p-6 text-white shadow-sm">
+            <Bot size={28} className="text-brand-gold mb-3" />
+            <h3 className="font-bold mb-2">EduNova AI</h3>
+            <p className="text-xs text-blue-100 mb-4 leading-relaxed">Stuck on a problem? Let our AI tutor explain the concept to you step-by-step.</p>
+            <button className="w-full bg-brand-gold text-brand-navy py-2.5 rounded-lg font-bold text-sm hover:bg-yellow-500 transition-colors">
+              Start AI Chat
+            </button>
+          </div>
+
+          {/* Whiteboard Widget */}
+          <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+            <PenTool size={24} className="text-brand-royal mb-3" />
+            <h3 className="font-bold text-brand-navy mb-2">Collaborative Whiteboard</h3>
+            <p className="text-xs text-gray-500 mb-4 leading-relaxed">Draw equations, map out ideas, and solve problems visually with peers.</p>
+            <button className="w-full bg-gray-100 text-brand-navy py-2.5 rounded-lg font-bold text-sm hover:bg-gray-200 transition-colors border border-gray-200">
+              Launch Whiteboard
+            </button>
+          </div>
+
+          {/* Rules */}
+          <div className="bg-blue-50 rounded-xl p-6 border border-blue-100">
+            <h3 className="text-sm font-bold text-brand-navy mb-3 flex items-center gap-2"><HelpCircle size={16}/> Community Rules</h3>
+            <ul className="text-xs text-gray-600 space-y-2 list-disc pl-4">
+              <li>Be respectful to all learners.</li>
+              <li>Do not share personal contact details.</li>
+              <li>Report any inappropriate content.</li>
+              <li>All chats are monitored for safety.</li>
+            </ul>
           </div>
         </div>
 
+        {/* Main Feed */}
         <div className="lg:col-span-3 space-y-6">
           {showCreateModal && (
             <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">

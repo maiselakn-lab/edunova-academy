@@ -3,13 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import PublicNavbar from '@/components/layout/PublicNavbar';
-import { Search, FileText, Download, PlayCircle, BookOpen } from "lucide-react";
+import { Search, FileText, Download, PlayCircle } from "lucide-react";
 
 export default function DigitalLibraryPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
 
-  // This will eventually fetch from your backend /api/learner/resources
   const freeResources = [
     { id: 1, title: "Grade 12 Maths P1 (Nov 2025)", grade: "Grade 12", category: "Past Papers", type: "PDF", size: "2.4 MB" },
     { id: 2, title: "Physical Sciences Mechanics Notes", grade: "Grade 11", category: "Study Notes", type: "PDF", size: "1.8 MB" },
@@ -39,12 +38,13 @@ export default function DigitalLibraryPage() {
           
           <div className="mt-8 relative max-w-xl">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+            {/* FIXED: Added bg-white and text-gray-900 */}
             <input 
               type="text" 
               placeholder="Search for subjects, past papers, or textbooks..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-12 pr-4 py-4 rounded-xl border-none focus:ring-2 focus:ring-brand-gold shadow-lg text-gray-800 font-medium"
+              className="w-full pl-12 pr-4 py-4 rounded-xl border-none focus:ring-2 focus:ring-brand-gold shadow-lg bg-white text-gray-900 font-medium placeholder-gray-500 outline-none"
             />
           </div>
         </div>

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import PublicNavbar from '@/components/layout/PublicNavbar';
-import { ArrowRight, Search, Plus, FileText, Download, MessageCircle, ThumbsUp, ShieldCheck, Filter, Loader2, X } from 'lucide-react';
+import { ArrowLeft, Search, Plus, MessageCircle, ThumbsUp, ShieldCheck, Loader2, X, Bot, PenTool, HelpCircle } from 'lucide-react';
 
 export default function StudentCommunity() {
   const [posts, setPosts] = useState<any[]>([]);
@@ -46,11 +46,17 @@ export default function StudentCommunity() {
     <div className="flex flex-col min-h-screen bg-brand-grey">
       <PublicNavbar />
       
+      {/* Header Banner */}
       <div className="bg-brand-navy py-12 text-white">
         <div className="max-w-[1400px] mx-auto px-6 sm:px-12 lg:px-16 flex flex-col md:flex-row justify-between items-center gap-6">
           <div>
-            <Link href="/community" className="text-brand-sky text-sm font-bold hover:underline mb-2 inline-block">&larr; Back to Community Hub</Link>
-            <h1 className="text-3xl font-serif font-bold text-white">Student Community</h1>
+            <Link href="/community" className="text-brand-sky text-sm font-bold hover:underline mb-2 inline-flex items-center gap-1">
+              <ArrowLeft size={16}/> Back to Community Hub
+            </Link>
+            <h1 className="text-3xl font-serif font-bold text-white flex items-center gap-3">
+              Student Community
+              <span className="bg-brand-sky text-brand-navy text-xs font-bold px-3 py-1 rounded-full">Academic Integrity</span>
+            </h1>
           </div>
           <button onClick={() => setShowCreateModal(true)} className="bg-brand-gold text-brand-navy px-6 py-3 rounded-sm font-bold flex items-center gap-2 hover:bg-yellow-500 transition-colors shadow-lg">
             <Plus size={18} /> Create New Post
@@ -60,21 +66,53 @@ export default function StudentCommunity() {
 
       <div className="max-w-[1400px] mx-auto px-6 sm:px-12 lg:px-16 py-12 w-full grid grid-cols-1 lg:grid-cols-4 gap-8">
         
+        {/* Left Sidebar */}
         <div className="lg:col-span-1 space-y-6">
+          
+          {/* Categories */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <h3 className="font-bold text-brand-navy mb-4 text-sm uppercase tracking-wider">Categories</h3>
             <ul className="space-y-2">
-              <li><button className="w-full text-left flex items-center justify-between text-brand-royal font-bold bg-brand-royal/5 px-3 py-2 rounded"><span>All Posts</span> <span>{posts.length}</span></button></li>
+              <li><button className="w-full text-left flex items-center justify-between text-brand-sky font-bold bg-brand-sky/5 px-3 py-2 rounded"><span>All Posts</span> <span>{posts.length}</span></button></li>
             </ul>
           </div>
-          <div className="bg-brand-navy p-6 rounded-xl shadow-sm text-white text-sm">
-            <ShieldCheck className="text-brand-teal mb-3" size={24} />
-            <h3 className="font-bold mb-2">Academic Integrity</h3>
-            <p className="text-gray-400 text-xs leading-relaxed">Do not share copyrighted textbooks or ask for answers to active assignments.</p>
+
+          {/* AI Assistant Widget */}
+          <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-xl p-6 text-white shadow-sm">
+            <Bot size={28} className="text-brand-gold mb-3" />
+            <h3 className="font-bold mb-2">AI Research Assistant</h3>
+            <p className="text-xs text-gray-300 mb-4 leading-relaxed">Stuck on a complex module? Let our AI help you structure your research or solve equations.</p>
+            <button className="w-full bg-brand-gold text-brand-navy py-2.5 rounded-lg font-bold text-sm hover:bg-yellow-500 transition-colors">
+              Start AI Chat
+            </button>
+          </div>
+
+          {/* Whiteboard Widget */}
+          <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+            <PenTool size={24} className="text-brand-sky mb-3" />
+            <h3 className="font-bold text-brand-navy mb-2">Collaborative Whiteboard</h3>
+            <p className="text-xs text-gray-500 mb-4 leading-relaxed">Collaborate on complex diagrams, flowcharts, and data models with your study group.</p>
+            <button className="w-full bg-gray-100 text-brand-navy py-2.5 rounded-lg font-bold text-sm hover:bg-gray-200 transition-colors border border-gray-200">
+              Launch Whiteboard
+            </button>
+          </div>
+
+          {/* Rules */}
+          <div className="bg-blue-50 rounded-xl p-6 border border-blue-100">
+            <h3 className="text-sm font-bold text-brand-navy mb-3 flex items-center gap-2"><ShieldCheck size={16} className="text-brand-sky"/> Integrity Rules</h3>
+            <ul className="text-xs text-gray-600 space-y-2 list-disc pl-4">
+              <li>Do not share copyrighted textbooks.</li>
+              <li>Do not ask for direct answers to active assignments.</li>
+              <li>Cite sources correctly when sharing research.</li>
+              <li>Respect fellow students and lecturers.</li>
+            </ul>
           </div>
         </div>
 
+        {/* Main Feed */}
         <div className="lg:col-span-3 space-y-6">
+          
+          {/* Create Post Modal */}
           {showCreateModal && (
             <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
               <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6">
@@ -97,9 +135,10 @@ export default function StudentCommunity() {
                       <option>Question</option>
                       <option>Lecture Notes</option>
                       <option>Study Group</option>
+                      <option>Research Paper</option>
                     </select>
                   </div>
-                  <button type="submit" disabled={isSubmitting} className="w-full bg-brand-royal text-white font-bold py-2 rounded flex justify-center items-center gap-2">
+                  <button type="submit" disabled={isSubmitting} className="w-full bg-brand-sky text-brand-navy font-bold py-2 rounded flex justify-center items-center gap-2 hover:bg-blue-400 transition-colors">
                     {isSubmitting ? <Loader2 className="animate-spin" size={18}/> : 'Post to Community'}
                   </button>
                 </form>
@@ -107,13 +146,15 @@ export default function StudentCommunity() {
             </div>
           )}
 
+          {/* Search Bar */}
           <div className="flex gap-4">
             <div className="relative flex-grow">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-              <input type="text" placeholder="Search discussions..." className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-sky bg-white shadow-sm" />
+              <input type="text" placeholder="Search discussions, modules, or research..." className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-sky bg-white shadow-sm" />
             </div>
           </div>
 
+          {/* Posts Render */}
           {isLoading ? (
             <div className="text-center py-12 text-gray-500">Loading posts...</div>
           ) : posts.length === 0 ? (
