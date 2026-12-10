@@ -7,7 +7,8 @@ import {
   LayoutDashboard, Users, GraduationCap, CreditCard, ShieldCheck, 
   Settings, LogOut, Bell, Menu, TrendingUp, CheckCircle, Database, 
   Activity, Video, MessageSquare, AlertTriangle, PlayCircle, Eye,
-  UserPlus, Send, Calendar as CalendarIcon, BarChart3, Edit, Newspaper
+  UserPlus, Send, Calendar as CalendarIcon, BarChart3, Edit, Newspaper,
+  BookMarked // ADDED FOR RESOURCES
 } from 'lucide-react';
 
 export default function AdminDashboard() {
@@ -53,6 +54,7 @@ export default function AdminDashboard() {
   return (
     <div className="flex h-screen bg-brand-grey overflow-hidden">
       
+      {/* SIDEBAR */}
       <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-[#081020] text-white flex flex-col transition-all duration-300 shrink-0`}>
         <div className="h-20 flex items-center justify-center border-b border-white/10 px-4">
           <Link href="/"><img src="/logo.png" alt="EduNova" className={`${sidebarOpen ? 'h-12' : 'h-8'} w-auto object-contain bg-white rounded p-1 transition-all`} /></Link>
@@ -62,6 +64,13 @@ export default function AdminDashboard() {
           <Link href="/portal/admin" className="flex items-center gap-4 px-4 py-3 bg-brand-royal rounded-lg font-medium"><LayoutDashboard size={20} />{sidebarOpen && <span>Command Center</span>}</Link>
           <Link href="/portal/admin/users" className="flex items-center gap-4 px-4 py-3 hover:bg-white/10 rounded-lg text-gray-300"><Users size={20} />{sidebarOpen && <span>User Management</span>}</Link>
           <Link href="/portal/admin/academics" className="flex items-center gap-4 px-4 py-3 hover:bg-white/10 rounded-lg text-gray-300"><GraduationCap size={20} />{sidebarOpen && <span>Academic Management</span>}</Link>
+          
+          {/* NEW RESOURCE MANAGER LINK ADDED HERE */}
+          <Link href="/portal/admin/resources" className="flex items-center gap-4 px-4 py-3 hover:bg-white/10 rounded-lg text-gray-300 group transition-colors">
+            <BookMarked size={20} className="group-hover:text-brand-gold transition-colors" />
+            {sidebarOpen && <span>Resource Uploader</span>}
+          </Link>
+
           <Link href="/portal/admin/website" className="flex items-center gap-4 px-4 py-3 hover:bg-white/10 rounded-lg text-gray-300"><Edit size={20} />{sidebarOpen && <span>Edit Website Content</span>}</Link>
           <Link href="/portal/admin/news" className="flex items-center gap-4 px-4 py-3 hover:bg-white/10 rounded-lg text-gray-300"><Newspaper size={20} />{sidebarOpen && <span>News Manager</span>}</Link>
           
@@ -82,6 +91,7 @@ export default function AdminDashboard() {
         </div>
       </aside>
 
+      {/* MAIN CONTENT */}
       <main className="flex-grow flex flex-col h-screen overflow-hidden">
         
         <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0">
@@ -130,6 +140,23 @@ export default function AdminDashboard() {
           <div className="grid lg:grid-cols-3 gap-8">
             
             <div className="lg:col-span-2 space-y-8">
+              
+              {/* NEW: QUICK ACCESS RESOURCE UPLOADER */}
+              <div className="bg-gradient-to-r from-[#0B132B] to-blue-900 rounded-xl p-6 flex items-center justify-between shadow-md">
+                <div className="flex items-center gap-4">
+                  <div className="bg-white/10 p-3 rounded-lg text-brand-gold">
+                    <BookMarked size={28} />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-white">Resource Library</h3>
+                    <p className="text-blue-100 text-sm">Publish study notes, past papers, and workbooks for learners.</p>
+                  </div>
+                </div>
+                <Link href="/portal/admin/resources" className="bg-brand-gold text-brand-navy px-6 py-2.5 rounded-lg font-bold hover:bg-yellow-500 transition-colors whitespace-nowrap shadow-sm">
+                  Manage Resources
+                </Link>
+              </div>
+
               <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
                 <h2 className="text-xl font-bold text-brand-navy mb-6 flex items-center gap-2"><BarChart3 size={20}/> Monthly Revenue & Enrolments</h2>
                 <div className="h-64 bg-brand-grey rounded-lg flex items-end justify-between p-4 gap-2">
