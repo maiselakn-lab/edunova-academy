@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { BookMarked, Upload, Loader2, CheckCircle2 } from "lucide-react";
+import { BookMarked, Upload, Loader2, CheckCircle2, ArrowLeft } from "lucide-react";
+import Link from "next/link"; // Added Link
 
 export default function AdminResourcesPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -23,7 +24,8 @@ export default function AdminResourcesPage() {
     setSuccess(false);
 
     try {
-      const token = localStorage.getItem("token");
+      // FIXED: Using the correct token key from your auth system
+      const token = localStorage.getItem("edunova_token"); 
       const response = await fetch("https://edunova-academy-qkk5.onrender.com/api/admin/resources", {
         method: "POST",
         headers: {
@@ -49,11 +51,17 @@ export default function AdminResourcesPage() {
 
   return (
     <div className="p-8 max-w-4xl mx-auto">
+      
+      {/* BACK BUTTON ADDED */}
+      <Link href="/portal/admin" className="inline-flex items-center gap-2 text-gray-500 hover:text-[#0B132B] transition-colors mb-6 text-sm font-bold">
+        <ArrowLeft size={16} /> Back to Command Center
+      </Link>
+
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-[#0B132B] flex items-center gap-3">
           <BookMarked className="text-[#D4AF37]" /> Admin Resource Uploader
         </h1>
-        <p className="text-gray-500 mt-2">Publish study notes, past papers, and workbooks to the Learner Portal.</p>
+        <p className="text-gray-500 mt-2">Publish study notes, past papers, videos, and workbooks to the Learner Portal.</p>
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
@@ -64,7 +72,7 @@ export default function AdminResourcesPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-2">Title</label>
               <input required type="text" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B132B] outline-none" placeholder="e.g., Calculus Masterclass" />
@@ -75,7 +83,7 @@ export default function AdminResourcesPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-2">Grade</label>
               <input required type="text" value={formData.grade} onChange={e => setFormData({...formData, grade: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B132B] outline-none" placeholder="e.g., Grade 11" />
@@ -87,6 +95,7 @@ export default function AdminResourcesPage() {
                 <option>Past Papers</option>
                 <option>Question Papers</option>
                 <option>Workbooks</option>
+                <option>Video Lessons</option> {/* ADDED VIDEO LESSONS */}
               </select>
             </div>
           </div>
@@ -97,12 +106,12 @@ export default function AdminResourcesPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">File URL (PDF Link)</label>
-            <input required type="url" value={formData.file_url} onChange={e => setFormData({...formData, file_url: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B132B] outline-none" placeholder="https://example.com/notes.pdf" />
-            <p className="text-xs text-gray-400 mt-1">Paste a Google Drive link, Dropbox link, or direct PDF URL.</p>
+            <label className="block text-sm font-bold text-gray-700 mb-2">File or Video URL</label>
+            <input required type="url" value={formData.file_url} onChange={e => setFormData({...formData, file_url: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B132B] outline-none" placeholder="https://example.com/notes.pdf or YouTube Link" />
+            <p className="text-xs text-gray-400 mt-1">Paste a Google Drive link, Dropbox link, direct PDF URL, or a YouTube video link.</p>
           </div>
 
-          <button disabled={isLoading} type="submit" className="w-full bg-[#0B132B] text-white py-4 rounded-xl font-bold hover:bg-blue-900 transition-colors flex justify-center items-center gap-2">
+          <button disabled={isLoading} type="submit" className="w-full bg-[#0B132B] text-white py-4 rounded-xl font-bold hover:bg-blue-900 transition-colors flex justify-center items-center gap-2 shadow-md">
             {isLoading ? <><Loader2 className="animate-spin" /> Publishing...</> : <><Upload size={20} /> Publish Resource</>}
           </button>
         </form>
