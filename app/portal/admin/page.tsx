@@ -16,9 +16,8 @@ export default function AdminDashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [user, setUser] = useState<any>(null);
   
-  // Replaced standard tabs with the Module Selector logic
+  // Navigation
   const [activeModule, setActiveModule] = useState("overview");
-  const [showModuleMenu, setShowModuleMenu] = useState(false);
   
   // Data States
   const [data, setData] = useState<any>({
@@ -33,7 +32,7 @@ export default function AdminDashboard() {
   });
   const [isLoading, setIsLoading] = useState(true);
 
-  // Forms & Modals
+  // Form States
   const [showAddUser, setShowAddUser] = useState(false);
   const [newUser, setNewUser] = useState({ email: "", first_name: "", last_name: "", role: "learner", password: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43,6 +42,23 @@ export default function AdminDashboard() {
   const [linkMsg, setLinkMsg] = useState("");
   
   const [newMark, setNewMark] = useState(85);
+
+  // Resource Form
+  const [resTitle, setResTitle] = useState("");
+  const [resSubject, setResSubject] = useState("Mathematics");
+  const [resGrade, setResGrade] = useState("Grade 12");
+  const [resCategory, setResCategory] = useState("Study Notes");
+  const [resDesc, setResDesc] = useState("");
+  const [resUrl, setResUrl] = useState("");
+  const [uploadSuccess, setUploadSuccess] = useState(false);
+
+  // Website Form
+  const [heroTitle, setHeroTitle] = useState("Leading Academic Excellence.");
+  const [heroSubtitle, setHeroSubtitle] = useState("A premier integrated online institution merging digital learning and institutional management.");
+
+  // News Form
+  const [newsTitle, setNewsTitle] = useState("");
+  const [newsContent, setNewsContent] = useState("");
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -59,9 +75,7 @@ export default function AdminDashboard() {
     const headers = { 'Authorization': `Bearer ${token}` };
     try {
       const res = await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/dashboard-data', { headers });
-      if (res.ok) {
-        setData(await res.json());
-      }
+      if (res.ok) setData(await res.json());
     } catch (e) { console.error(e); } 
     finally { setTimeout(() => setIsLoading(false), 500); }
   };
@@ -111,6 +125,20 @@ export default function AdminDashboard() {
     fetchData(token!);
   };
 
+  const handleUploadResource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = localStorage.getItem('edunova_token');
+    const res = await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/resources', {
+      method: "POST", headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ title: resTitle, description: resDesc, subject: resSubject, grade: resGrade, category: resCategory, file_url: resUrl })
+    });
+    if (res.ok) {
+      setUploadSuccess(true);
+      setResTitle(""); setResDesc(""); setResUrl("");
+      setTimeout(() => setUploadSuccess(false), 3000);
+    }
+  };
+
   const handleLogout = () => { localStorage.clear(); router.push('/login/admin'); };
 
   if (isLoading || !user) return <div className="flex h-screen items-center justify-center bg-gray-50"><Loader2 className="animate-spin text-[#0B132B]" size={40}/></div>;
@@ -131,7 +159,7 @@ export default function AdminDashboard() {
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden font-sans">
       
-      {/* YOUR ORIGINAL SIDEBAR TEMPLATE */}
+      {/* SIDEBAR */}
       <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-[#0B132B] text-white flex flex-col transition-all duration-300 shrink-0 z-20 shadow-2xl`}>
         <div className="h-20 flex items-center justify-center border-b border-white/10 px-4">
           <Link href="/"><img src="/logo.png" alt="EduNova" className={`${sidebarOpen ? 'h-12' : 'h-8'} w-auto object-contain bg-white rounded p-1 transition-all`} /></Link>
@@ -158,7 +186,7 @@ export default function AdminDashboard() {
       {/* MAIN CONTENT */}
       <main className="flex-grow flex flex-col h-screen overflow-hidden">
         
-        {/* YOUR ORIGINAL HEADER TEMPLATE */}
+        {/* HEADER */}
         <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-10 relative">
           <div className="flex items-center gap-4">
             <button onClick={() => setSidebarOpen(!sidebarOpen)} className="text-gray-500 hover:text-[#0B132B]"><Menu size={24} /></button>
@@ -177,7 +205,7 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        {/* DYNAMIC CONTENT AREA */}
+        {/* DYNAMIC CONTENT */}
         <div className="flex-grow overflow-y-auto p-8 relative">
           
           {/* 1. OVERVIEW */}
@@ -218,7 +246,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* 2. USERS & PARENT-CHILD */}
+          {/* 2. USERS */}
           {activeModule === 'users' && (
             <div className="space-y-6 animate-in fade-in">
               <div className="flex justify-between items-center">
@@ -240,7 +268,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                  <h3 className="font-bold text-[#0B132B] mb-4">All Users ({data.users?.learners?.length + data.users?.parents?.length + data.users?.tutors?.length})</h3>
+                  <h3 className="font-bold text-[#0B132B] mb-4">All Users</h3>
                   <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-2">
                     {data.users?.learners?.map((l: any) => (
                       <div key={l.id} className="flex justify-between items-center p-2 bg-gray-50 rounded-lg text-sm border border-gray-100">
@@ -290,7 +318,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* 4. COURSES & CURRICULUM */}
+          {/* 4. COURSES */}
           {activeModule === 'courses' && (
             <div className="space-y-6 animate-in fade-in">
               <h2 className="text-2xl font-bold text-[#0B132B] mb-4">Courses & Curriculum</h2>
@@ -317,7 +345,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* 5. ASSESSMENTS & GRADES */}
+          {/* 5. ASSESSMENTS */}
           {activeModule === 'assessments' && (
             <div className="space-y-6 animate-in fade-in">
               <h2 className="text-2xl font-bold text-[#0B132B] mb-4">Assessments & Grades</h2>
@@ -355,7 +383,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* 6. LIVE SESSIONS */}
+          {/* 6. SESSIONS */}
           {activeModule === 'sessions' && (
             <div className="space-y-4 animate-in fade-in">
               <h2 className="text-2xl font-bold text-[#0B132B] mb-4">Live Sessions</h2>
@@ -372,21 +400,25 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* 7. RESOURCE UPLOADER */}
+          {/* 7. RESOURCES */}
           {activeModule === 'resources' && (
             <div className="max-w-2xl mx-auto space-y-6 animate-in fade-in">
               <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm">
                 <h2 className="text-xl font-bold text-[#0B132B] mb-6 flex items-center gap-2"><Upload size={20}/> Upload New Resource</h2>
-                <form className="space-y-4">
+                {uploadSuccess && <div className="mb-4 p-3 bg-green-50 text-green-700 rounded-lg font-bold">Resource uploaded successfully!</div>}
+                <form onSubmit={handleUploadResource} className="space-y-4">
                   <div className="grid md:grid-cols-3 gap-4 mb-4">
-                    <input type="text" placeholder="Resource title" className="col-span-1 bg-white border border-gray-300 text-gray-900 text-sm rounded-lg p-2.5 outline-none" />
-                    <select className="bg-white border border-gray-300 text-gray-900 text-sm rounded-lg p-2.5 outline-none"><option>Mathematics</option><option>Physical Sciences</option></select>
-                    <select className="bg-white border border-gray-300 text-gray-900 text-sm rounded-lg p-2.5 outline-none"><option>Grade 12</option><option>Grade 11</option></select>
+                    <input required type="text" placeholder="Resource title" value={resTitle} onChange={e => setResTitle(e.target.value)} className="bg-white border border-gray-300 text-gray-900 text-sm rounded-lg p-2.5 outline-none" />
+                    <select value={resSubject} onChange={e => setResSubject(e.target.value)} className="bg-white border border-gray-300 text-gray-900 text-sm rounded-lg p-2.5 outline-none">
+                      <option>Mathematics</option><option>Physical Sciences</option><option>English</option>
+                    </select>
+                    <select value={resGrade} onChange={e => setResGrade(e.target.value)} className="bg-white border border-gray-300 text-gray-900 text-sm rounded-lg p-2.5 outline-none">
+                      <option>Grade 12</option><option>Grade 11</option><option>Grade 10</option>
+                    </select>
                   </div>
-                  <div className="flex flex-col md:flex-row gap-4">
-                     <input type="file" className="flex-1 bg-white border border-gray-300 text-gray-500 text-sm rounded-lg p-2 file:mr-4 file:py-1 file:px-4 file:rounded file:border-0 file:text-xs file:font-bold file:bg-gray-200 file:text-gray-800" />
-                     <button className="bg-[#0B132B] text-white font-bold text-sm px-6 rounded-lg py-2">Publish</button>
-                  </div>
+                  <textarea required placeholder="Description" value={resDesc} onChange={e => setResDesc(e.target.value)} className="w-full p-3 border border-gray-300 rounded-lg h-24" />
+                  <input required type="url" placeholder="File URL (PDF/Drive link)" value={resUrl} onChange={e => setResUrl(e.target.value)} className="w-full p-3 border border-gray-300 rounded-lg" />
+                  <button type="submit" className="w-full bg-[#0B132B] text-white py-3 rounded-lg font-bold">Publish Resource</button>
                 </form>
               </div>
             </div>
@@ -441,7 +473,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* 10. SYSTEM SETTINGS */}
+          {/* 10. SETTINGS */}
           {activeModule === 'settings' && (
             <div className="max-w-3xl mx-auto space-y-6 animate-in fade-in">
               <h2 className="text-2xl font-bold text-[#0B132B] mb-4">System Settings</h2>
