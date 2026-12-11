@@ -5,38 +5,23 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   LayoutDashboard, Users, GraduationCap, CreditCard, ShieldCheck, 
-  Settings, LogOut, Bell, Menu, Activity, Video, MessageSquare, 
-  BarChart3, BookMarked, Globe, Link as LinkIcon, CheckCircle, 
-  Mail, ArrowLeft, Loader2, UserPlus, FileText, Upload, PlusCircle, Trash2, X, Calendar, Building2
+  Settings, LogOut, Bell, Menu, Video, MessageSquare, BookMarked, 
+  Link as LinkIcon, CheckCircle, Mail, Loader2, Save, Plus, X,
+  TrendingUp, BarChart3, ChevronDown, UserCheck, ShieldAlert
 } from 'lucide-react';
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [activeModule, setActiveModule] = useState("overview");
+  const [showModuleMenu, setShowModuleMenu] = useState(false);
   const [user, setUser] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState("overview"); // overview, tutors, users, sessions, enquiries, finance, resources
-  
-  // Data states
-  const [overview, setOverview] = useState<any>(null);
-  const [tutors, setTutors] = useState<any[]>([]);
-  const [usersList, setUsersList] = useState<any[]>([]);
-  const [sessions, setSessions] = useState<any[]>([]);
-  const [finance, setFinance] = useState<any>(null);
-  const [enquiries, setEnquiries] = useState<{tutoring: any[], schools: any[]}>({ tutoring: [], schools: [] });
+  const [data, setData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Forms
-  const [showAddUser, setShowAddUser] = useState(false);
-  const [newUser, setNewUser] = useState({ email: "", first_name: "", last_name: "", role: "learner", password: "" });
-  
-  const [showAddSession, setShowAddSession] = useState(false);
-  const [newSession, setNewSession] = useState({ tutor_email: "", student_email: "", subject: "", date_time: "", duration_minutes: 60, meeting_link: "" });
-
-  const [parentEmail, setParentEmail] = useState("");
-  const [learnerEmail, setLearnerEmail] = useState("");
-  const [linkMsg, setLinkMsg] = useState("");
-  
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // Form states for various modules
+  const [selectedParent, setSelectedParent] = useState("");
+  const [selectedLearner, setSelectedLearner] = useState("");
+  const [newMark, setNewMark] = useState(85);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -44,346 +29,359 @@ export default function AdminDashboard() {
       const userData = localStorage.getItem('edunova_user');
       if (!token || !userData) { router.replace('/login/admin'); return; }
       setUser(JSON.parse(userData));
-      fetchAllData(token);
+      fetchData(token);
     }
   }, [router]);
 
-  const fetchAllData = async (token: string) => {
+  const fetchData = async (token: string) => {
     setIsLoading(true);
     try {
-      const headers = { 'Authorization': `Bearer ${token}` };
-      const [resOverview, resTutors, resUsers, resSessions, resFinance] = await Promise.all([
-        fetch('https://edunova-academy-qkk5.onrender.com/api/admin/overview', { headers }),
-        fetch('https://edunova-academy-qkk5.onrender.com/api/admin/tutor-applications', { headers }),
-        fetch('https://edunova-academy-qkk5.onrender.com/api/admin/users', { headers }),
-        fetch('https://edunova-academy-qkk5.onrender.com/api/admin/sessions', { headers }),
-        fetch('https://edunova-academy-qkk5.onrender.com/api/admin/finance', { headers })
-      ]);
-      
-      if (resOverview.ok) setOverview(await resOverview.json());
-      if (resTutors.ok) setTutors(await resTutors.json());
-      if (resUsers.ok) setUsersList(await resUsers.json());
-      if (resSessions.ok) setSessions(await resSessions.json());
-      if (resFinance.ok) setFinance(await resFinance.json());
-      
-      // Use overview endpoint for enquiries to save a call
-      if (resOverview.ok) {
-        const ovData = await resOverview.json();
-        setEnquiries({ 
-            tutoring: ovData.recent_enquiries || [], 
-            schools: ovData.recent_schools || [] 
-        });
-      }
+      const res = await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/dashboard-data', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) setData(await res.json());
     } catch (e) { console.error(e); } 
     finally { setIsLoading(false); }
-  };
-
-  const handleApproveTutor = async (id: number) => {
-    const token = localStorage.getItem('edunova_token');
-    await fetch(`https://edunova-academy-qkk5.onrender.com/api/admin/tutor-applications/${id}/approve`, {
-      method: "POST", headers: { 'Authorization': `Bearer ${token}` }
-    });
-    fetchAllData(token!);
-  };
-
-  const handleCreateUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    const token = localStorage.getItem('edunova_token');
-    const res = await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/users', {
-      method: "POST", headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify(newUser)
-    });
-    if (res.ok) { setShowAddUser(false); fetchAllData(token!); setNewUser({ email: "", first_name: "", last_name: "", role: "learner", password: "" }); } 
-    else { alert("Failed to create user. Email might exist."); }
-    setIsSubmitting(false);
-  };
-
-  const handleDeleteUser = async (email: string) => {
-    if (!confirm(`Are you sure you want to delete ${email}?`)) return;
-    const token = localStorage.getItem('edunova_token');
-    await fetch(`https://edunova-academy-qkk5.onrender.com/api/admin/users/${email}`, {
-      method: "DELETE", headers: { 'Authorization': `Bearer ${token}` }
-    });
-    fetchAllData(token!);
-  };
-
-  const handleCreateSession = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    const token = localStorage.getItem('edunova_token');
-    const res = await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/sessions', {
-      method: "POST", headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify(newSession)
-    });
-    if (res.ok) { setShowAddSession(false); fetchAllData(token!); } 
-    else { alert("Failed to create session. Check the date format."); }
-    setIsSubmitting(false);
-  };
-
-  const handleDeleteSession = async (id: number) => {
-    if (!confirm("Cancel this session?")) return;
-    const token = localStorage.getItem('edunova_token');
-    await fetch(`https://edunova-academy-qkk5.onrender.com/api/admin/sessions/${id}`, {
-      method: "DELETE", headers: { 'Authorization': `Bearer ${token}` }
-    });
-    fetchAllData(token!);
   };
 
   const handleLinkFamily = async (e: React.FormEvent) => {
     e.preventDefault();
     const token = localStorage.getItem('edunova_token');
-    const res = await fetch(`https://edunova-academy-qkk5.onrender.com/api/admin/link-family`, {
+    await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/link-family', {
       method: "POST", headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ parent_email: parentEmail, learner_email: learnerEmail })
+      body: JSON.stringify({ parent_email: selectedParent, learner_email: selectedLearner })
     });
-    const data = await res.json();
-    setLinkMsg(data.message || data.detail);
+    alert("Family linked!");
+    fetchData(token!);
   };
 
-  const handleLogout = () => { localStorage.clear(); router.push('/login/admin'); };
+  const handleMarkPaid = async (id: number) => {
+    const token = localStorage.getItem('edunova_token');
+    await fetch(`https://edunova-academy-qkk5.onrender.com/api/admin/mark-paid/${id}`, {
+      method: "POST", headers: { 'Authorization': `Bearer ${token}` }
+    });
+    fetchData(token!);
+  };
 
-  if (isLoading || !user) return <div className="flex h-screen items-center justify-center bg-gray-50"><Loader2 className="animate-spin text-[#0B132B]" size={40}/></div>;
+  if (isLoading || !data) return <div className="flex h-screen items-center justify-center bg-[#0F172A] text-white"><Loader2 className="animate-spin" size={40}/></div>;
+
+  const modules = [
+    { id: "overview", label: "Overview KPIs", icon: LayoutDashboard },
+    { id: "users", label: "Users & Parent-Child", icon: Users },
+    { id: "tutors", label: "Tutor Vetting", icon: UserCheck },
+    { id: "courses", label: "Courses & Curriculum", icon: GraduationCap },
+    { id: "assessments", label: "Assessments & Grades", icon: BarChart3 },
+    { id: "sessions", label: "Live Sessions", icon: Video },
+    { id: "resources", label: "Resource Uploader", icon: BookMarked },
+    { id: "enquiries", label: "Enquiries", icon: Mail },
+    { id: "finance", label: "ZAR Finance & Billing", icon: CreditCard },
+    { id: "settings", label: "System Settings", icon: Settings },
+  ];
 
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden font-sans">
+    <div className="flex h-screen bg-[#0F172A] text-slate-300 overflow-hidden font-sans">
       
-      {/* SIDEBAR */}
-      <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-[#0B132B] text-white flex flex-col transition-all duration-300 shrink-0 z-20 shadow-2xl`}>
-        <div className="h-20 flex items-center justify-center border-b border-white/10 px-4">
-          <Link href="/"><img src="/logo.png" alt="EduNova" className={`${sidebarOpen ? 'h-12' : 'h-8'} w-auto object-contain bg-white rounded p-1 transition-all`} /></Link>
+      {/* SIDEBAR (Simplified for this view) */}
+      <aside className="w-64 bg-[#1E293B] border-r border-slate-700 flex flex-col shrink-0 hidden md:flex">
+        <div className="h-16 flex items-center px-6 border-b border-slate-700">
+            <h1 className="text-white font-bold text-xl tracking-tight">EduNova <span className="text-blue-500">Core</span></h1>
         </div>
-
-        <nav className="flex-grow py-6 space-y-1 px-3 overflow-y-auto">
-          <button onClick={() => setActiveTab('overview')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'overview' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><LayoutDashboard size={20} />{sidebarOpen && <span>Overview</span>}</button>
-          <button onClick={() => setActiveTab('tutors')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'tutors' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><Users size={20} />{sidebarOpen && <span>Tutor Vetting</span>}</button>
-          <button onClick={() => setActiveTab('users')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'users' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><LinkIcon size={20} />{sidebarOpen && <span>User Management</span>}</button>
-          <button onClick={() => setActiveTab('sessions')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'sessions' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><Video size={20} />{sidebarOpen && <span>Sessions</span>}</button>
-          <button onClick={() => setActiveTab('enquiries')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'enquiries' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><Mail size={20} />{sidebarOpen && <span>Enquiries</span>}</button>
-          <button onClick={() => setActiveTab('finance')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'finance' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><CreditCard size={20} />{sidebarOpen && <span>Finance</span>}</button>
-          <button onClick={() => setActiveTab('resources')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'resources' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><BookMarked size={20} />{sidebarOpen && <span>Upload Resources</span>}</button>
-        </nav>
-
-        <div className="p-4 border-t border-white/10">
-          <button onClick={handleLogout} className="w-full flex items-center gap-4 px-4 py-3 hover:bg-red-500/20 text-red-400 rounded-lg"><LogOut size={20} />{sidebarOpen && <span>Logout</span>}</button>
+        <div className="flex-grow p-4 space-y-1">
+           <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4 pl-2">Main Menu</p>
+           <Link href="/" className="flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors text-sm"><LayoutDashboard size={18}/> Public Site</Link>
+           <button onClick={() => { localStorage.clear(); router.push('/login/admin'); }} className="w-full flex items-center gap-3 px-3 py-2 text-red-400 hover:bg-red-500/10 rounded-lg transition-colors text-sm mt-4"><LogOut size={18}/> Secure Logout</button>
         </div>
       </aside>
 
       {/* MAIN CONTENT */}
       <main className="flex-grow flex flex-col h-screen overflow-hidden">
-        <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0 z-10">
+        
+        {/* HEADER */}
+        <header className="h-16 bg-[#1E293B] border-b border-slate-700 flex items-center justify-between px-6 shrink-0">
           <div className="flex items-center gap-4">
-            <button onClick={() => setSidebarOpen(!sidebarOpen)} className="text-gray-500 hover:text-[#0B132B]"><Menu size={24} /></button>
-            <h2 className="text-xl font-bold text-[#0B132B] hidden md:block capitalize">{activeTab} Dashboard</h2>
+            <button className="md:hidden text-slate-400"><Menu size={24}/></button>
+            <div className="bg-[#0F172A] border border-slate-600 rounded-lg px-4 py-2 flex items-center gap-2 cursor-pointer" onClick={() => setShowModuleMenu(!showModuleMenu)}>
+              <span className="text-sm font-bold text-white">Portal module:</span>
+              <span className="text-sm text-blue-400 font-bold">{modules.find(m => m.id === activeModule)?.label}</span>
+              <ChevronDown size={16} className={`text-slate-400 transition-transform ${showModuleMenu ? 'rotate-180' : ''}`} />
+            </div>
+            {showModuleMenu && (
+              <div className="absolute top-16 left-64 md:left-80 w-72 bg-[#1E293B] border border-slate-700 rounded-lg shadow-2xl z-50 py-2">
+                {modules.map(m => (
+                  <button key={m.id} onClick={() => { setActiveModule(m.id); setShowModuleMenu(false); }} className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left ${activeModule === m.id ? 'bg-blue-600 text-white font-bold' : 'text-slate-300 hover:bg-slate-800'}`}>
+                    <m.icon size={16}/> {m.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-[#0B132B] text-white rounded-full flex items-center justify-center font-bold">{user.first_name.charAt(0)}</div>
-            <p className="text-sm font-bold text-[#0B132B]">{user.first_name}</p>
+          
+          <div className="flex items-center gap-4">
+            <div className="bg-[#0F172A] px-3 py-1.5 rounded-full border border-slate-600 text-xs font-bold flex items-center gap-2 text-white">
+              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> Term 4 • 2026
+            </div>
+            <div className="bg-blue-600/20 text-blue-400 px-3 py-1.5 rounded-full text-xs font-bold border border-blue-600/30">
+              R {data.kpis.collected_revenue.toLocaleString()} Collected
+            </div>
           </div>
         </header>
 
-        <div className="flex-grow overflow-y-auto p-8 relative">
+        {/* DYNAMIC MODULE CONTENT */}
+        <div className="flex-grow overflow-y-auto p-6 md:p-8">
           
-          {/* --- OVERVIEW --- */}
-          {activeTab === 'overview' && (
-            <div className="space-y-8">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-[#0B132B]"><p className="text-sm text-gray-500 font-bold mb-1">Total Users</p><p className="text-3xl font-bold text-[#0B132B]">{usersList.length}</p></div>
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-blue-500"><p className="text-sm text-gray-500 font-bold mb-1">Active Tutors</p><p className="text-3xl font-bold text-[#0B132B]">{tutors.filter(t => t.status === 'approved').length}</p></div>
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-orange-500"><p className="text-sm text-gray-500 font-bold mb-1">Scheduled Sessions</p><p className="text-3xl font-bold text-[#0B132B]">{sessions.length}</p></div>
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-green-500"><p className="text-sm text-gray-500 font-bold mb-1">Total Revenue</p><p className="text-3xl font-bold text-[#0B132B]">R {finance?.total_revenue || 0}</p></div>
+          {/* 1. OVERVIEW KPIs */}
+          {activeModule === 'overview' && (
+             <div className="space-y-6 max-w-6xl mx-auto">
+               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                 <div className="bg-[#1E293B] p-5 rounded-xl border border-slate-700">
+                   <p className="text-xs text-slate-400 font-bold mb-1">Collected Revenue</p>
+                   <p className="text-2xl font-bold text-white">R {data.kpis.collected_revenue.toLocaleString()}</p>
+                   <p className="text-xs text-orange-400 mt-1">R {data.kpis.outstanding_revenue.toLocaleString()} due</p>
+                 </div>
+                 <div className="bg-[#1E293B] p-5 rounded-xl border border-slate-700">
+                   <p className="text-xs text-slate-400 font-bold mb-1">Enrolled Learners</p>
+                   <p className="text-2xl font-bold text-white">{data.kpis.total_learners}</p>
+                 </div>
+                 <div className="bg-[#1E293B] p-5 rounded-xl border border-slate-700">
+                   <p className="text-xs text-slate-400 font-bold mb-1">Vetted Tutors</p>
+                   <p className="text-2xl font-bold text-white">2 / 3</p>
+                   <p className="text-xs text-orange-400 mt-1">2 awaiting SACE</p>
+                 </div>
+                 <div className="bg-[#1E293B] p-5 rounded-xl border border-slate-700">
+                   <p className="text-xs text-slate-400 font-bold mb-1">Term Assessment Avg</p>
+                   <p className="text-2xl font-bold text-white">69.3%</p>
+                 </div>
+               </div>
+
+               <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700">
+                 <h3 className="text-sm font-bold text-white mb-4">Curriculum completion progress</h3>
+                 <div className="space-y-4">
+                   {data.courses.map((c: any) => (
+                     <div key={c.id}>
+                       <div className="flex justify-between text-xs font-bold text-slate-300 mb-1"><span>{c.title} ({c.board})</span><span>{c.syllabus}%</span></div>
+                       <div className="w-full bg-slate-800 rounded-full h-2"><div className="bg-blue-500 h-2 rounded-full" style={{ width: `${c.syllabus}%` }}></div></div>
+                     </div>
+                   ))}
+                 </div>
+               </div>
+             </div>
+          )}
+
+          {/* 2. USERS & PARENT-CHILD */}
+          {activeModule === 'users' && (
+            <div className="max-w-4xl mx-auto space-y-6">
+              <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700">
+                <h3 className="text-sm font-bold text-white mb-4">Link guardian to learner</h3>
+                <form onSubmit={handleLinkFamily} className="flex gap-4 items-center">
+                  <select value={selectedLearner} onChange={e => setSelectedLearner(e.target.value)} className="flex-1 bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5">
+                    <option value="">Select Learner...</option>
+                    {data.users.learners.map((l: any) => <option key={l.email} value={l.email}>{l.name} ({l.grade})</option>)}
+                  </select>
+                  <select value={selectedParent} onChange={e => setSelectedParent(e.target.value)} className="flex-1 bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5">
+                    <option value="">Select Parent...</option>
+                    {data.users.parents.map((p: any) => <option key={p.email} value={p.email}>{p.name}</option>)}
+                  </select>
+                  <button type="submit" className="bg-blue-500 text-white font-bold text-sm px-6 py-2.5 rounded-lg hover:bg-blue-600">Link</button>
+                </form>
+              </div>
+              <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700">
+                <h3 className="text-sm font-bold text-white mb-4">Enrolled Learners</h3>
+                <div className="space-y-2">
+                  {data.users.learners.map((l: any) => (
+                    <div key={l.id} className="flex justify-between items-center p-3 bg-[#0F172A] rounded-lg border border-slate-700">
+                      <div><p className="text-sm font-bold text-white">{l.name} • {l.grade}</p><p className="text-xs text-slate-400">{l.email}</p></div>
+                      <span className="text-xs font-bold bg-green-500/10 text-green-400 px-2 py-1 rounded">Active</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}
 
-          {/* --- TUTOR VETTING --- */}
-          {activeTab === 'tutors' && (
-            <div className="space-y-4">
-              {tutors.map((app) => (
-                <div key={app.id} className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex justify-between items-center">
+          {/* 3. TUTOR VETTING */}
+          {activeModule === 'tutors' && (
+            <div className="max-w-4xl mx-auto space-y-4">
+              {data.users.tutors.map((t: any) => (
+                <div key={t.id} className="bg-[#1E293B] p-5 rounded-xl border border-slate-700 flex justify-between items-center">
                   <div>
-                    <h3 className="text-xl font-bold text-[#0B132B]">{app.full_name}</h3>
-                    <p className="text-sm text-gray-500">{app.email} • {app.phone}</p>
+                    <h3 className="text-lg font-bold text-white">{t.name}</h3>
+                    <div className="flex gap-2 mt-2">
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded ${t.sace ? 'bg-green-500/20 text-green-400' : 'bg-orange-500/20 text-orange-400'}`}>SACE {t.sace ? 'Verified' : 'Pending'}</span>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded ${t.saps ? 'bg-green-500/20 text-green-400' : 'bg-orange-500/20 text-orange-400'}`}>SAPS {t.saps ? 'Cleared' : 'Pending'}</span>
+                      <span className="text-xs font-bold bg-slate-800 text-slate-300 px-2 py-0.5 rounded">R {t.rate}/hr</span>
+                    </div>
                   </div>
-                  <div>
-                    {app.status === "pending" ? <button onClick={() => handleApproveTutor(app.id)} className="bg-green-500 text-white px-6 py-2 rounded-lg font-bold">Approve</button> : <span className="text-green-600 font-bold">Approved</span>}
+                  <div className="flex gap-2">
+                    <button className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold">Approve</button>
+                    <button className="bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-bold">Reject</button>
                   </div>
                 </div>
               ))}
             </div>
           )}
 
-          {/* --- USER MANAGEMENT --- */}
-          {activeTab === 'users' && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-[#0B132B]">User Directory</h2>
-                <button onClick={() => setShowAddUser(true)} className="bg-[#0B132B] text-white px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-900 transition-colors">
-                  <UserPlus size={18} /> Add New User
-                </button>
+          {/* 4. COURSES & CURRICULUM */}
+          {activeModule === 'courses' && (
+            <div className="max-w-4xl mx-auto space-y-6">
+              <div className="flex gap-4">
+                <input type="text" placeholder="e.g. Grade 12 Economics" className="flex-1 bg-[#1E293B] border border-slate-600 text-white text-sm rounded-lg p-2.5" />
+                <select className="bg-[#1E293B] border border-slate-600 text-white text-sm rounded-lg p-2.5"><option>CAPS</option><option>IEB</option></select>
+                <button className="bg-blue-500 text-white px-6 py-2.5 rounded-lg font-bold">Add Module</button>
               </div>
-              
-              <div className="grid md:grid-cols-2 gap-6">
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                  <h3 className="font-bold text-[#0B132B] mb-4">Link Parent to Learner</h3>
-                  {linkMsg && <div className="mb-4 p-2 bg-blue-50 text-blue-700 rounded text-sm">{linkMsg}</div>}
-                  <form onSubmit={handleLinkFamily} className="space-y-3">
-                    <input required type="email" placeholder="Parent Email" value={parentEmail} onChange={e => setParentEmail(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg text-sm" />
-                    <input required type="email" placeholder="Learner Email" value={learnerEmail} onChange={e => setLearnerEmail(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg text-sm" />
-                    <button type="submit" className="w-full bg-[#0B132B] text-white py-2 rounded-lg font-bold text-sm">Link Accounts</button>
-                  </form>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                  <h3 className="font-bold text-[#0B132B] mb-4">All Users</h3>
-                  <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
-                    {usersList.map((u: any) => (
-                      <div key={u.id} className="flex justify-between items-center p-2 bg-gray-50 rounded-lg text-sm border border-gray-100">
-                        <div><p className="font-bold text-[#0B132B]">{u.name}</p><p className="text-xs text-gray-500">{u.email}</p></div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded uppercase">{u.role}</span>
-                          <button onClick={() => handleDeleteUser(u.email)} className="text-red-500 hover:text-red-700 p-1"><Trash2 size={16}/></button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* --- SESSIONS --- */}
-          {activeTab === 'sessions' && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-[#0B132B]">Scheduled Sessions</h2>
-                <button onClick={() => setShowAddSession(true)} className="bg-[#0B132B] text-white px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-900 transition-colors">
-                  <Calendar size={18} /> Create Session
-                </button>
-              </div>
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {sessions.map((s: any) => (
-                  <div key={s.id} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
+              <div className="bg-[#1E293B] rounded-xl border border-slate-700 divide-y divide-slate-700">
+                {data.courses.map((c: any) => (
+                  <div key={c.id} className="p-4 flex justify-between items-center">
                     <div>
-                      <div className="flex justify-between items-start mb-2">
-                        <p className="font-bold text-[#0B132B] text-lg">{s.subject}</p>
-                        <button onClick={() => handleDeleteSession(s.id)} className="text-red-400 hover:text-red-600 p-1"><Trash2 size={18}/></button>
-                      </div>
-                      <p className="text-sm text-gray-500">Tutor: {s.tutor}</p>
-                      <p className="text-sm text-gray-500">Student: {s.student}</p>
+                      <p className="text-white font-bold text-sm">{c.title} <span className="text-xs text-slate-500 ml-2">{c.board}</span></p>
+                      <p className="text-xs text-slate-400 mt-1">{c.enrolled} seats • {c.syllabus}% covered</p>
                     </div>
-                    <div className="mt-4 pt-4 border-t border-gray-100">
-                      <div className="bg-gray-50 px-3 py-2 rounded-lg inline-flex items-center gap-2 text-sm font-bold text-gray-700"><Calendar size={14}/> {s.date_time}</div>
+                    <div className="flex items-center gap-4">
+                      <span className="text-xs font-bold text-slate-300">Published</span>
+                      <div className={`w-10 h-5 rounded-full relative cursor-pointer ${c.published ? 'bg-blue-500' : 'bg-slate-600'}`}><div className={`w-4 h-4 bg-white rounded-full absolute top-0.5 ${c.published ? 'right-1' : 'left-1'}`}></div></div>
                     </div>
                   </div>
                 ))}
-                {sessions.length === 0 && <p className="text-gray-500">No sessions scheduled yet.</p>}
               </div>
             </div>
           )}
 
-          {/* --- ENQUIRIES --- */}
-          {activeTab === 'enquiries' && (
-            <div className="grid md:grid-cols-2 gap-8">
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h2 className="text-xl font-bold text-[#0B132B] mb-6 flex items-center gap-2"><Mail size={20}/> Tutoring Enquiries</h2>
-                <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-                  {enquiries.tutoring?.length === 0 ? <p className="text-gray-500 text-sm">No tutoring enquiries yet.</p> : 
-                    enquiries.tutoring?.map((enq: any) => (
-                      <div key={enq.id} className="p-4 bg-gray-50 rounded-xl border border-gray-100">
-                        <p className="font-bold text-[#0B132B] text-lg">{enq.parent}</p>
-                        <p className="text-sm text-gray-500">{enq.email}</p>
-                        <p className="text-xs text-gray-400 mt-2">Received: {enq.date}</p>
-                      </div>
-                    ))
-                  }
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h2 className="text-xl font-bold text-[#0B132B] mb-6 flex items-center gap-2"><Building2 size={20}/> School Enquiries</h2>
-                <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-                  {enquiries.schools?.length === 0 ? <p className="text-gray-500 text-sm">No school enquiries yet.</p> : 
-                    enquiries.schools?.map((enq: any) => (
-                      <div key={enq.id} className="p-4 bg-gray-50 rounded-xl border border-gray-100">
-                        <p className="font-bold text-[#0B132B] text-lg">{enq.school}</p>
-                        <p className="text-sm text-gray-500">Contact: {enq.contact}</p>
-                        <p className="text-xs text-gray-400 mt-2">Received: {enq.date}</p>
-                      </div>
-                    ))
-                  }
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* --- FINANCE --- */}
-          {activeTab === 'finance' && (
-            <div className="space-y-8">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-green-500">
-                  <p className="text-sm text-gray-500 font-bold mb-1">Cleared Revenue</p>
-                  <p className="text-3xl font-bold text-[#0B132B]">R {finance?.total_revenue || 0}</p>
-                </div>
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-orange-500">
-                  <p className="text-sm text-gray-500 font-bold mb-1">Pending EFTs</p>
-                  <p className="text-3xl font-bold text-[#0B132B]">R {finance?.pending_revenue || 0}</p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* --- RESOURCES --- */}
-          {activeTab === 'resources' && (
-            <div className="max-w-2xl mx-auto text-center py-20">
-              <BookMarked size={48} className="text-[#0B132B] mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-[#0B132B]">Resource Uploader</h2>
-              <p className="text-gray-500 mt-2">Resource management is handled via the Learner Portal for this demo.</p>
-            </div>
-          )}
-
-          {/* --- MODALS --- */}
-          {showAddUser && (
-            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 relative">
-                <button onClick={() => setShowAddUser(false)} className="absolute top-4 right-4 text-gray-400 hover:text-red-500"><X size={24}/></button>
-                <h2 className="text-xl font-bold text-[#0B132B] mb-6">Create New User</h2>
-                <form onSubmit={handleCreateUser} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <input required type="text" placeholder="First Name" value={newUser.first_name} onChange={e => setNewUser({...newUser, first_name: e.target.value})} className="p-3 border border-gray-300 rounded-lg w-full" />
-                    <input required type="text" placeholder="Last Name" value={newUser.last_name} onChange={e => setNewUser({...newUser, last_name: e.target.value})} className="p-3 border border-gray-300 rounded-lg w-full" />
-                  </div>
-                  <input required type="email" placeholder="Email Address" value={newUser.email} onChange={e => setNewUser({...newUser, email: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
-                  <input required type="password" placeholder="Password" value={newUser.password} onChange={e => setNewUser({...newUser, password: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
-                  <select value={newUser.role} onChange={e => setNewUser({...newUser, role: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg bg-white">
-                    <option value="learner">Learner</option>
-                    <option value="student">Student (Tertiary)</option>
-                    <option value="parent">Parent</option>
-                    <option value="tutor">Tutor</option>
-                    <option value="admin">Admin</option>
+          {/* 5. ASSESSMENTS & GRADES */}
+          {activeModule === 'assessments' && (
+            <div className="max-w-4xl mx-auto space-y-6">
+              <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700 flex gap-4 items-end">
+                <div className="flex-1">
+                  <label className="text-xs font-bold text-slate-400 mb-1 block">Learner Assessment</label>
+                  <select className="w-full bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5">
+                    {data.users.learners.map((l: any) => <option key={l.id}>{l.name} — {l.grade}</option>)}
                   </select>
-                  <button type="submit" disabled={isSubmitting} className="w-full bg-[#0B132B] text-white py-3 rounded-lg font-bold">
-                    {isSubmitting ? "Creating..." : "Create User"}
-                  </button>
-                </form>
+                </div>
+                <div className="w-32">
+                  <label className="text-xs font-bold text-slate-400 mb-1 block">Term mark (%)</label>
+                  <div className="flex bg-[#0F172A] border border-slate-600 rounded-lg">
+                    <button className="px-3 text-slate-400 font-bold">-</button>
+                    <input type="number" value={newMark} onChange={e => setNewMark(Number(e.target.value))} className="w-full bg-transparent text-white text-center text-sm font-bold outline-none" />
+                    <button className="px-3 text-slate-400 font-bold">+</button>
+                  </div>
+                </div>
+              </div>
+              <div className="bg-[#1E293B] rounded-xl border border-slate-700 divide-y divide-slate-700">
+                {data.assessments.map((a: any) => (
+                  <div key={a.id} className="p-4 flex justify-between items-center">
+                    <div>
+                      <p className="text-white font-bold text-sm">{a.learner} <span className="text-slate-500 font-normal ml-1">({a.term})</span></p>
+                      <p className="text-xs text-slate-400 mt-1">{a.subject}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-white font-bold text-sm">{a.mark}%</p>
+                      <span className="text-xs font-bold bg-slate-800 text-slate-300 px-2 py-0.5 rounded mt-1 inline-block">{a.level}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
 
-          {showAddSession && (
-            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 relative">
-                <button onClick={() => setShowAddSession(false)} className="absolute top-4 right-4 text-gray-400 hover:text-red-500"><X size={24}/></button>
-                <h2 className="text-xl font-bold text-[#0B132B] mb-6">Create New Session</h2>
-                <form onSubmit={handleCreateSession} className="space-y-4">
-                  <input required type="email" placeholder="Tutor Email" value={newSession.tutor_email} onChange={e => setNewSession({...newSession, tutor_email: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
-                  <input required type="email" placeholder="Student Email" value={newSession.student_email} onChange={e => setNewSession({...newSession, student_email: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
-                  <input required type="text" placeholder="Subject (e.g., Mathematics)" value={newSession.subject} onChange={e => setNewSession({...newSession, subject: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
-                  <input required type="datetime-local" value={newSession.date_time} onChange={e => setNewSession({...newSession, date_time: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
-                  <button type="submit" disabled={isSubmitting} className="w-full bg-[#0B132B] text-white py-3 rounded-lg font-bold">
-                    {isSubmitting ? "Scheduling..." : "Schedule Session"}
-                  </button>
-                </form>
+          {/* 6. LIVE SESSIONS */}
+          {activeModule === 'sessions' && (
+            <div className="max-w-4xl mx-auto space-y-4">
+              {data.sessions.map((s: any) => (
+                <div key={s.id} className="bg-[#1E293B] p-5 rounded-xl border border-slate-700 flex justify-between items-center">
+                  <div>
+                    <p className="text-lg font-bold text-white flex items-center gap-2">{s.subject} <span className={`text-xs px-2 py-0.5 rounded font-bold ${s.status === 'Live' ? 'bg-red-500/20 text-red-400' : s.status === 'Upcoming' ? 'bg-blue-500/20 text-blue-400' : 'bg-slate-700 text-slate-300'}`}>{s.status}</span></p>
+                    <p className="text-sm text-slate-400 mt-1">{s.tutor} • {s.time} • 38 learners connected</p>
+                  </div>
+                  <button className="border border-slate-500 text-white font-bold text-sm px-6 py-2 rounded-lg hover:bg-slate-700">{s.status === 'Live' ? 'End session' : s.status === 'Upcoming' ? 'Start room' : 'Re-schedule'}</button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* 7. RESOURCE UPLOADER */}
+          {activeModule === 'resources' && (
+            <div className="max-w-4xl mx-auto">
+              <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700 mb-6">
+                <div className="grid grid-cols-3 gap-4 mb-4">
+                  <input type="text" placeholder="Resource title" className="col-span-1 bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5" />
+                  <select className="bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5"><option>Mathematics</option><option>Physical Sciences</option></select>
+                  <select className="bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5"><option>Grade 12</option><option>Grade 11</option></select>
+                </div>
+                <div className="flex gap-4">
+                   <input type="file" className="flex-1 bg-[#0F172A] border border-slate-600 text-slate-400 text-sm rounded-lg p-2 file:mr-4 file:py-1 file:px-4 file:rounded file:border-0 file:text-xs file:font-bold file:bg-slate-700 file:text-white" />
+                   <button className="bg-blue-500 text-white font-bold text-sm px-6 rounded-lg">Publish resource</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 8. ENQUIRIES */}
+          {activeModule === 'enquiries' && (
+            <div className="max-w-4xl mx-auto space-y-4">
+              {data.enquiries.map((e: any) => (
+                <div key={e.id} className="bg-[#1E293B] p-5 rounded-xl border border-slate-700 flex justify-between items-center">
+                  <div>
+                    <p className="text-sm font-bold text-white">{e.parent}</p>
+                    <p className="text-xs text-slate-400 mt-1">{e.subject}</p>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className={`text-xs font-bold px-3 py-1 rounded-full ${e.status === 'Open' ? 'bg-orange-500/20 text-orange-400' : 'bg-green-500/20 text-green-400'}`}>{e.status}</span>
+                    <button className="text-blue-400 text-sm font-bold hover:underline">Reply</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* 9. ZAR FINANCE */}
+          {activeModule === 'finance' && (
+            <div className="max-w-4xl mx-auto space-y-6">
+               <div className="grid grid-cols-3 gap-4">
+                 <div className="bg-[#1E293B] p-4 rounded-xl border border-slate-700"><p className="text-xs text-slate-400 font-bold">Base subject fee (ZAR)</p><p className="text-lg font-bold text-white mt-1">R 950</p></div>
+                 <div className="bg-[#1E293B] p-4 rounded-xl border border-slate-700"><p className="text-xs text-slate-400 font-bold">Collected (ZAR)</p><p className="text-lg font-bold text-white mt-1">R {data.kpis.collected_revenue.toLocaleString()}</p></div>
+                 <div className="bg-[#1E293B] p-4 rounded-xl border border-slate-700"><p className="text-xs text-slate-400 font-bold">Outstanding (ZAR)</p><p className="text-lg font-bold text-white mt-1 text-orange-400">R {data.kpis.outstanding_revenue.toLocaleString()}</p></div>
+               </div>
+               <div className="bg-[#1E293B] rounded-xl border border-slate-700 divide-y divide-slate-700">
+                  {data.invoices.map((inv: any) => (
+                    <div key={inv.id} className="p-4 flex justify-between items-center">
+                      <div>
+                        <p className="text-white font-bold text-sm">{inv.family} • R {inv.amount}</p>
+                        <p className="text-xs text-slate-400 mt-1">{inv.desc} • Due {inv.due}</p>
+                      </div>
+                      {inv.status === 'Paid' ? <span className="text-xs font-bold bg-green-500/20 text-green-400 px-3 py-1 rounded-full">Paid</span> : (
+                        <div className="flex gap-2">
+                          <span className="text-xs font-bold bg-slate-800 text-slate-300 px-3 py-1 rounded-full">{inv.status}</span>
+                          <button onClick={() => handleMarkPaid(inv.id)} className="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-lg">Mark paid</button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+               </div>
+            </div>
+          )}
+
+          {/* 10. SYSTEM SETTINGS */}
+          {activeModule === 'settings' && (
+            <div className="max-w-3xl mx-auto space-y-6">
+              <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700">
+                <h3 className="text-sm font-bold text-white mb-4">Active term</h3>
+                <div className="flex justify-between items-center bg-[#0F172A] p-3 rounded-lg border border-slate-600 mb-6">
+                   <span className="text-sm font-bold text-white">Term 4 • 2026</span>
+                   <span className="text-xs text-slate-400">South African Rand (ZAR) • 15% SARS VAT</span>
+                </div>
+                
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-slate-300">Require SACE verification before tutor approval</span>
+                    <div className="w-10 h-5 bg-blue-500 rounded-full relative cursor-pointer"><div className="w-4 h-4 bg-white rounded-full absolute top-0.5 right-1"></div></div>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-slate-300">Automated SMS & WhatsApp guardian fee reminders</span>
+                    <div className="w-10 h-5 bg-blue-500 rounded-full relative cursor-pointer"><div className="w-4 h-4 bg-white rounded-full absolute top-0.5 right-1"></div></div>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-slate-300">Include 15% SARS VAT on ZAR invoices</span>
+                    <div className="w-10 h-5 bg-blue-500 rounded-full relative cursor-pointer"><div className="w-4 h-4 bg-white rounded-full absolute top-0.5 right-1"></div></div>
+                  </div>
+                </div>
               </div>
             </div>
           )}
