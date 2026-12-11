@@ -48,18 +48,31 @@ class TutorApplication(Base):
     status = Column(String, default="pending") # pending, approved, rejected
     created_at = Column(DateTime, default=datetime.utcnow)
 
+# --- LESSON SESSIONS ---
+class LessonSession(Base):
+    __tablename__ = "lesson_sessions"
+    id = Column(Integer, primary_key=True, index=True)
+    tutor_email = Column(String)
+    student_email = Column(String)
+    subject = Column(String)
+    date_time = Column(DateTime)
+    duration_minutes = Column(Integer, default=60)
+    status = Column(String, default="scheduled") # scheduled, completed, cancelled
+    meeting_link = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 # --- FINANCE & TRANSACTIONS ---
 class Transaction(Base):
     __tablename__ = "transactions"
     id = Column(Integer, primary_key=True, index=True)
     user_email = Column(String)
     amount = Column(Float)
-    type = Column(String) # tuition_payment, resource_sale, tutor_payout
+    type = Column(String) # tuition, resource_sale, tutor_payout
     status = Column(String, default="pending") # pending, cleared, failed
-    reference = Column(String)
+    reference = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
-# --- LESSON REPORTS & SESSIONS ---
+# --- LESSON REPORTS ---
 class LessonReport(Base):
     __tablename__ = "lesson_reports"
     id = Column(Integer, primary_key=True, index=True)
@@ -72,7 +85,7 @@ class LessonReport(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     tutor = relationship("User")
 
-# --- OTHER EXISTING TABLES ---
+# --- PAYOUTS ---
 class Payout(Base):
     __tablename__ = "payouts"
     id = Column(Integer, primary_key=True, index=True)
@@ -82,6 +95,7 @@ class Payout(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     tutor = relationship("User")
 
+# --- COMMUNITY POSTS ---
 class CommunityPost(Base):
     __tablename__ = "community_posts"
     id = Column(Integer, primary_key=True, index=True)
@@ -93,6 +107,7 @@ class CommunityPost(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     author = relationship("User")
 
+# --- JOB APPLICATIONS ---
 class JobApplication(Base):
     __tablename__ = "job_applications"
     id = Column(Integer, primary_key=True, index=True)
@@ -102,6 +117,7 @@ class JobApplication(Base):
     details = Column(String)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+# --- NEWS ARTICLES ---
 class NewsArticle(Base):
     __tablename__ = "news_articles"
     id = Column(Integer, primary_key=True, index=True)
@@ -112,6 +128,7 @@ class NewsArticle(Base):
     author = Column(String)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+# --- COURSES & ENROLMENTS ---
 class Course(Base):
     __tablename__ = "courses"
     id = Column(Integer, primary_key=True, index=True)
@@ -132,6 +149,7 @@ class Enrolment(Base):
     student = relationship("User")
     course = relationship("Course")
 
+# --- RESOURCES ---
 class Resource(Base):
     __tablename__ = "resources"
     id = Column(Integer, primary_key=True, index=True)
@@ -143,6 +161,7 @@ class Resource(Base):
     file_url = Column(String)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+# --- TUTORING & SCHOOL ENQUIRIES ---
 class TutoringEnquiry(Base):
     __tablename__ = "tutoring_enquiries"
     id = Column(Integer, primary_key=True, index=True)

@@ -4,18 +4,18 @@ import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
-  LayoutDashboard, Users, GraduationCap, CreditCard, Settings, LogOut, 
-  Bell, Menu, Activity, Video, MessageSquare, BarChart3, BookMarked, 
-  Globe, Link as LinkIcon, CheckCircle, Mail, ArrowLeft, Loader2
+  LayoutDashboard, Users, GraduationCap, CreditCard, ShieldCheck, 
+  Settings, LogOut, Bell, Menu, Activity, Video, MessageSquare, 
+  BarChart3, BookMarked, Globe, Link as LinkIcon, CheckCircle, 
+  Mail, ArrowLeft, Loader2, UserPlus, FileText, Upload, PlusCircle, Trash2, X, Calendar
 } from 'lucide-react';
 
 export default function AdminDashboard() {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [user, setUser] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState("overview"); // overview, tutors, users, sessions, finance
+  const [activeTab, setActiveTab] = useState("overview");
   
-  // Data states
   const [overview, setOverview] = useState<any>(null);
   const [tutors, setTutors] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
@@ -23,10 +23,17 @@ export default function AdminDashboard() {
   const [finance, setFinance] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Forms
-  const [parentEmail, setParentEmail] = useState("");
-  const [learnerEmail, setLearnerEmail] = useState("");
-  const [linkMsg, setLinkMsg] = useState("");
+  // Modals
+  const [showAddUser, setShowAddUser] = useState(false);
+  const [showAddSession, setShowAddSession] = useState(false);
+  
+  // User Form
+  const [newUser, setNewUser] = useState({ email: "", first_name: "", last_name: "", role: "learner", password: "" });
+  // Session Form
+  const [newSession, setNewSession] = useState({ tutor_email: "", student_email: "", subject: "", date_time: "", duration_minutes: 60, meeting_link: "" });
+  
+  // Utility States
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -59,24 +66,50 @@ export default function AdminDashboard() {
     finally { setIsLoading(false); }
   };
 
-  const handleApproveTutor = async (id: number) => {
-    const token = localStorage.getItem('edunova_token');
-    await fetch(`https://edunova-academy-qkk5.onrender.com/api/admin/tutor-applications/${id}/approve`, {
-      method: "POST", headers: { 'Authorization': `Bearer ${token}` }
-    });
-    fetchAllData(token!); // Refresh
-  };
-
-  const handleLinkFamily = async (e: React.FormEvent) => {
+  const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSubmitting(true);
     const token = localStorage.getItem('edunova_token');
-    const res = await fetch(`https://edunova-academy-qkk5.onrender.com/api/admin/link-family`, {
+    const res = await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/users', {
       method: "POST", 
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ parent_email: parentEmail, learner_email: learnerEmail })
+      body: JSON.stringify(newUser)
     });
-    const data = await res.json();
-    setLinkMsg(data.message || data.detail);
+    if (res.ok) { setShowAddUser(false); fetchAllData(token!); setNewUser({ email: "", first_name: "", last_name: "", role: "learner", password: "" }); } 
+    else { alert("Failed to create user"); }
+    setIsSubmitting(false);
+  };
+
+  const handleDeleteUser = async (email: string) => {
+    if (!confirm(`Are you sure you want to delete ${email}?`)) return;
+    const token = localStorage.getItem('edunova_token');
+    await fetch(`https://edunova-academy-qkk5.onrender.com/api/admin/users/${email}`, {
+      method: "DELETE", headers: { 'Authorization': `Bearer ${token}` }
+    });
+    fetchAllData(token!);
+  };
+
+  const handleCreateSession = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    const token = localStorage.getItem('edunova_token');
+    const res = await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/sessions', {
+      method: "POST", 
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify(newSession)
+    });
+    if (res.ok) { setShowAddSession(false); fetchAllData(token!); } 
+    else { alert("Failed to create session. Check date format."); }
+    setIsSubmitting(false);
+  };
+
+  const handleDeleteSession = async (id: number) => {
+    if (!confirm("Cancel this session?")) return;
+    const token = localStorage.getItem('edunova_token');
+    await fetch(`https://edunova-academy-qkk5.onrender.com/api/admin/sessions/${id}`, {
+      method: "DELETE", headers: { 'Authorization': `Bearer ${token}` }
+    });
+    fetchAllData(token!);
   };
 
   const handleLogout = () => { localStorage.clear(); router.push('/login/admin'); };
@@ -87,7 +120,7 @@ export default function AdminDashboard() {
     <div className="flex h-screen bg-gray-50 overflow-hidden font-sans">
       
       {/* SIDEBAR */}
-      <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-[#0B132B] text-white flex flex-col transition-all duration-300 shrink-0 z-20`}>
+      <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-[#0B132B] text-white flex flex-col transition-all duration-300 shrink-0 z-20 shadow-2xl`}>
         <div className="h-20 flex items-center justify-center border-b border-white/10 px-4">
           <Link href="/"><img src="/logo.png" alt="EduNova" className={`${sidebarOpen ? 'h-12' : 'h-8'} w-auto object-contain bg-white rounded p-1 transition-all`} /></Link>
         </div>
@@ -95,9 +128,10 @@ export default function AdminDashboard() {
         <nav className="flex-grow py-6 space-y-1 px-3 overflow-y-auto">
           <button onClick={() => setActiveTab('overview')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'overview' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><LayoutDashboard size={20} />{sidebarOpen && <span>Overview</span>}</button>
           <button onClick={() => setActiveTab('tutors')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'tutors' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><Users size={20} />{sidebarOpen && <span>Tutor Vetting</span>}</button>
-          <button onClick={() => setActiveTab('users')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'users' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><LinkIcon size={20} />{sidebarOpen && <span>Family Linking</span>}</button>
+          <button onClick={() => setActiveTab('users')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'users' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><LinkIcon size={20} />{sidebarOpen && <span>User Management</span>}</button>
           <button onClick={() => setActiveTab('sessions')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'sessions' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><Video size={20} />{sidebarOpen && <span>Sessions</span>}</button>
           <button onClick={() => setActiveTab('finance')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'finance' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><CreditCard size={20} />{sidebarOpen && <span>Finance</span>}</button>
+          <button onClick={() => setActiveTab('resources')} className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg font-medium ${activeTab === 'resources' ? 'bg-[#D4AF37] text-[#0B132B]' : 'hover:bg-white/10 text-gray-300'}`}><BookMarked size={20} />{sidebarOpen && <span>Upload Resources</span>}</button>
         </nav>
 
         <div className="p-4 border-t border-white/10">
@@ -118,41 +152,16 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        <div className="flex-grow overflow-y-auto p-8">
+        <div className="flex-grow overflow-y-auto p-8 relative">
           
           {/* --- 1. OVERVIEW TAB --- */}
           {activeTab === 'overview' && (
             <div className="space-y-8">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-[#0B132B]">
-                  <p className="text-sm text-gray-500 font-bold mb-1">Total Users</p>
-                  <p className="text-3xl font-bold text-[#0B132B]">{overview?.stats?.total_users || 0}</p>
-                </div>
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-blue-500">
-                  <p className="text-sm text-gray-500 font-bold mb-1">Active Tutors</p>
-                  <p className="text-3xl font-bold text-[#0B132B]">{overview?.stats?.total_tutors || 0}</p>
-                </div>
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-orange-500">
-                  <p className="text-sm text-gray-500 font-bold mb-1">Pending Tutor Apps</p>
-                  <p className="text-3xl font-bold text-[#0B132B]">{overview?.stats?.pending_tutors || 0}</p>
-                </div>
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-green-500">
-                  <p className="text-sm text-gray-500 font-bold mb-1">Total Revenue</p>
-                  <p className="text-3xl font-bold text-[#0B132B]">R {overview?.stats?.total_revenue || 0}</p>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h2 className="text-xl font-bold text-[#0B132B] mb-6">Recent Enquiries</h2>
-                <div className="space-y-4">
-                  {overview?.recent_enquiries?.map((enq: any) => (
-                    <div key={enq.id} className="flex justify-between items-center p-4 bg-gray-50 rounded-xl">
-                      <div><p className="font-bold text-[#0B132B]">{enq.parent}</p><p className="text-sm text-gray-500">{enq.email}</p></div>
-                      <span className="text-xs font-bold bg-blue-100 text-blue-700 px-3 py-1 rounded-full">{enq.date}</span>
-                    </div>
-                  ))}
-                  {overview?.recent_enquiries?.length === 0 && <p className="text-gray-500 text-sm">No enquiries yet.</p>}
-                </div>
+                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-[#0B132B]"><p className="text-sm text-gray-500 font-bold mb-1">Total Users</p><p className="text-3xl font-bold text-[#0B132B]">{usersList.length}</p></div>
+                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-blue-500"><p className="text-sm text-gray-500 font-bold mb-1">Active Tutors</p><p className="text-3xl font-bold text-[#0B132B]">{tutors.filter(t => t.status === 'approved').length}</p></div>
+                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-orange-500"><p className="text-sm text-gray-500 font-bold mb-1">Scheduled Sessions</p><p className="text-3xl font-bold text-[#0B132B]">{sessions.length}</p></div>
+                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-green-500"><p className="text-sm text-gray-500 font-bold mb-1">Total Revenue</p><p className="text-3xl font-bold text-[#0B132B]">R {finance?.total_revenue || 0}</p></div>
               </div>
             </div>
           )}
@@ -161,68 +170,72 @@ export default function AdminDashboard() {
           {activeTab === 'tutors' && (
             <div className="space-y-4">
               {tutors.map((app) => (
-                <div key={app.id} className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div key={app.id} className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex justify-between items-center">
                   <div>
                     <h3 className="text-xl font-bold text-[#0B132B]">{app.full_name}</h3>
                     <p className="text-sm text-gray-500">{app.email} • {app.phone}</p>
-                    <p className="text-sm font-medium text-blue-600 mt-2">{app.highest_qualification}</p>
-                    <p className="text-sm text-gray-600">Subjects: {app.subjects_to_teach}</p>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <a href={app.cv_url} target="_blank" rel="noreferrer" className="text-sm font-bold text-gray-600 hover:text-[#0B132B] bg-gray-100 px-4 py-2 rounded-lg">View CV</a>
-                    {app.status === "pending" ? (
-                      <button onClick={() => handleApproveTutor(app.id)} className="bg-green-500 text-white px-6 py-2 rounded-lg font-bold hover:bg-green-600 flex items-center gap-2"><CheckCircle size={18} /> Approve</button>
-                    ) : (
-                      <span className="bg-green-100 text-green-700 px-4 py-2 rounded-lg font-bold text-sm">Approved</span>
-                    )}
+                  <div>
+                    {app.status === "pending" ? <button onClick={() => {}} className="bg-green-500 text-white px-6 py-2 rounded-lg font-bold">Approve</button> : <span className="text-green-600 font-bold">Approved</span>}
                   </div>
                 </div>
               ))}
-              {tutors.length === 0 && <p className="text-gray-500">No applications yet.</p>}
             </div>
           )}
 
-          {/* --- 3. FAMILY LINKING TAB --- */}
+          {/* --- 3. USER MANAGEMENT TAB --- */}
           {activeTab === 'users' && (
-            <div className="grid md:grid-cols-2 gap-8">
-              <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm">
-                <h2 className="text-xl font-bold text-[#0B132B] mb-6">Link Parent to Learner</h2>
-                {linkMsg && <div className="mb-4 p-3 bg-blue-50 text-blue-700 rounded-lg font-bold">{linkMsg}</div>}
-                <form onSubmit={handleLinkFamily} className="space-y-4">
-                  <input required type="email" placeholder="Parent Email" value={parentEmail} onChange={e => setParentEmail(e.target.value)} className="w-full p-3 border border-gray-300 rounded-xl" />
-                  <input required type="email" placeholder="Learner Email" value={learnerEmail} onChange={e => setLearnerEmail(e.target.value)} className="w-full p-3 border border-gray-300 rounded-xl" />
-                  <button type="submit" className="w-full bg-[#0B132B] text-white py-3 rounded-xl font-bold flex justify-center items-center gap-2"><LinkIcon size={18} /> Link Accounts</button>
-                </form>
+            <div className="space-y-6">
+              <div className="flex justify-between items-center">
+                <h2 className="text-2xl font-bold text-[#0B132B]">User Directory</h2>
+                <button onClick={() => setShowAddUser(true)} className="bg-[#0B132B] text-white px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-900 transition-colors">
+                  <UserPlus size={18} /> Add New User
+                </button>
               </div>
-              <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm">
-                <h2 className="text-xl font-bold text-[#0B132B] mb-6">All Users ({usersList.length})</h2>
-                <div className="space-y-2 max-h-96 overflow-y-auto">
-                  {usersList.map(u => (
-                    <div key={u.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                      <p className="font-medium text-[#0B132B]">{u.name}</p>
-                      <span className="text-xs font-bold bg-gray-200 px-2 py-1 rounded uppercase">{u.role}</span>
-                    </div>
-                  ))}
-                </div>
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <table className="w-full text-left">
+                  <thead className="bg-gray-50 border-b border-gray-100 text-sm text-gray-500">
+                    <tr><th className="p-4 font-bold">Name</th><th className="p-4 font-bold">Email</th><th className="p-4 font-bold">Role</th><th className="p-4 font-bold text-right">Actions</th></tr>
+                  </thead>
+                  <tbody>
+                    {usersList.map((u: any) => (
+                      <tr key={u.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
+                        <td className="p-4 font-bold text-[#0B132B]">{u.name}</td>
+                        <td className="p-4 text-gray-600">{u.email}</td>
+                        <td className="p-4"><span className="text-xs font-bold uppercase bg-blue-100 text-blue-700 px-2 py-1 rounded">{u.role}</span></td>
+                        <td className="p-4 text-right">
+                          <button onClick={() => handleDeleteUser(u.email)} className="text-red-500 hover:text-red-700 p-2"><Trash2 size={18}/></button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
 
           {/* --- 4. SESSIONS TAB --- */}
           {activeTab === 'sessions' && (
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-              <h2 className="text-xl font-bold text-[#0B132B] mb-6">Recent Lesson Reports</h2>
-              <div className="space-y-4">
-                {sessions.map(s => (
-                  <div key={s.id} className="flex justify-between items-center p-4 bg-gray-50 rounded-xl">
+            <div className="space-y-6">
+              <div className="flex justify-between items-center">
+                <h2 className="text-2xl font-bold text-[#0B132B]">Scheduled Sessions</h2>
+                <button onClick={() => setShowAddSession(true)} className="bg-[#0B132B] text-white px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-900 transition-colors">
+                  <Calendar size={18} /> Create Session
+                </button>
+              </div>
+              <div className="grid md:grid-cols-2 gap-4">
+                {sessions.map((s: any) => (
+                  <div key={s.id} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex justify-between items-start">
                     <div>
-                      <p className="font-bold text-[#0B132B]">{s.subject}</p>
-                      <p className="text-sm text-gray-500">Tutor: {s.tutor} • Student: {s.student}</p>
+                      <p className="font-bold text-[#0B132B] text-lg">{s.subject}</p>
+                      <p className="text-sm text-gray-500">Tutor: {s.tutor}</p>
+                      <p className="text-sm text-gray-500">Student: {s.student}</p>
+                      <div className="mt-3 bg-gray-50 px-3 py-1.5 rounded inline-flex items-center gap-2 text-sm font-bold text-gray-700"><Calendar size={14}/> {s.date_time}</div>
                     </div>
-                    <span className="text-xs font-bold bg-gray-200 text-gray-600 px-3 py-1 rounded-full">{s.date}</span>
+                    <button onClick={() => handleDeleteSession(s.id)} className="text-red-500 hover:bg-red-50 p-2 rounded-lg transition-colors"><Trash2 size={18}/></button>
                   </div>
                 ))}
-                {sessions.length === 0 && <p className="text-gray-500 text-sm">No sessions logged yet.</p>}
+                {sessions.length === 0 && <p className="text-gray-500">No sessions scheduled yet.</p>}
               </div>
             </div>
           )}
@@ -230,7 +243,7 @@ export default function AdminDashboard() {
           {/* --- 5. FINANCE TAB --- */}
           {activeTab === 'finance' && (
             <div className="space-y-8">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-green-500">
                   <p className="text-sm text-gray-500 font-bold mb-1">Cleared Revenue</p>
                   <p className="text-3xl font-bold text-[#0B132B]">R {finance?.total_revenue || 0}</p>
@@ -240,18 +253,60 @@ export default function AdminDashboard() {
                   <p className="text-3xl font-bold text-[#0B132B]">R {finance?.pending_revenue || 0}</p>
                 </div>
               </div>
+            </div>
+          )}
 
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h2 className="text-xl font-bold text-[#0B132B] mb-6">Recent Transactions</h2>
-                <div className="space-y-4">
-                  {finance?.recent_transactions?.map((tx: any) => (
-                    <div key={tx.id} className="flex justify-between items-center p-4 bg-gray-50 rounded-xl">
-                      <div><p className="font-bold text-[#0B132B]">{tx.user}</p><p className="text-sm text-gray-500">{tx.type} • {tx.date}</p></div>
-                      <div className="text-right"><p className="font-bold text-[#0B132B]">R {tx.amount}</p><span className={`text-xs font-bold px-2 py-1 rounded-full ${tx.status === 'cleared' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>{tx.status.toUpperCase()}</span></div>
-                    </div>
-                  ))}
-                  {finance?.recent_transactions?.length === 0 && <p className="text-gray-500 text-sm">No transactions yet.</p>}
-                </div>
+          {/* --- 6. RESOURCES TAB --- */}
+          {activeTab === 'resources' && (
+            <div className="max-w-2xl mx-auto text-center py-20">
+              <BookMarked size={48} className="text-[#0B132B] mx-auto mb-4" />
+              <h2 className="text-2xl font-bold text-[#0B132B]">Resource Uploader</h2>
+              <p className="text-gray-500 mt-2">Resource management is handled via the Learner Portal for this demo.</p>
+            </div>
+          )}
+
+          {/* --- MODALS --- */}
+          {showAddUser && (
+            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 relative">
+                <button onClick={() => setShowAddUser(false)} className="absolute top-4 right-4 text-gray-400 hover:text-red-500"><X size={24}/></button>
+                <h2 className="text-xl font-bold text-[#0B132B] mb-6">Create New User</h2>
+                <form onSubmit={handleCreateUser} className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <input required type="text" placeholder="First Name" value={newUser.first_name} onChange={e => setNewUser({...newUser, first_name: e.target.value})} className="p-3 border border-gray-300 rounded-lg w-full" />
+                    <input required type="text" placeholder="Last Name" value={newUser.last_name} onChange={e => setNewUser({...newUser, last_name: e.target.value})} className="p-3 border border-gray-300 rounded-lg w-full" />
+                  </div>
+                  <input required type="email" placeholder="Email Address" value={newUser.email} onChange={e => setNewUser({...newUser, email: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
+                  <input required type="password" placeholder="Password" value={newUser.password} onChange={e => setNewUser({...newUser, password: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
+                  <select value={newUser.role} onChange={e => setNewUser({...newUser, role: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg bg-white">
+                    <option value="learner">Learner</option>
+                    <option value="student">Student (Tertiary)</option>
+                    <option value="parent">Parent</option>
+                    <option value="tutor">Tutor</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                  <button type="submit" disabled={isSubmitting} className="w-full bg-[#0B132B] text-white py-3 rounded-lg font-bold">
+                    {isSubmitting ? "Creating..." : "Create User"}
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {showAddSession && (
+            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 relative">
+                <button onClick={() => setShowAddSession(false)} className="absolute top-4 right-4 text-gray-400 hover:text-red-500"><X size={24}/></button>
+                <h2 className="text-xl font-bold text-[#0B132B] mb-6">Create New Session</h2>
+                <form onSubmit={handleCreateSession} className="space-y-4">
+                  <input required type="email" placeholder="Tutor Email" value={newSession.tutor_email} onChange={e => setNewSession({...newSession, tutor_email: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
+                  <input required type="email" placeholder="Student Email" value={newSession.student_email} onChange={e => setNewSession({...newSession, student_email: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
+                  <input required type="text" placeholder="Subject (e.g., Mathematics)" value={newSession.subject} onChange={e => setNewSession({...newSession, subject: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
+                  <input required type="datetime-local" value={newSession.date_time} onChange={e => setNewSession({...newSession, date_time: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg" />
+                  <button type="submit" disabled={isSubmitting} className="w-full bg-[#0B132B] text-white py-3 rounded-lg font-bold">
+                    {isSubmitting ? "Scheduling..." : "Schedule Session"}
+                  </button>
+                </form>
               </div>
             </div>
           )}
