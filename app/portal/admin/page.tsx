@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Users, GraduationCap, CreditCard, ShieldCheck, 
   Settings, LogOut, Bell, Menu, Video, MessageSquare, BookMarked, 
   Link as LinkIcon, CheckCircle, Mail, Loader2, Save, Plus, X,
-  TrendingUp, BarChart3, ChevronDown, UserCheck, ShieldAlert
+  TrendingUp, BarChart3, ChevronDown, UserCheck, ShieldAlert, AlertCircle
 } from 'lucide-react';
 
 export default function AdminDashboard() {
@@ -15,13 +15,24 @@ export default function AdminDashboard() {
   const [activeModule, setActiveModule] = useState("overview");
   const [showModuleMenu, setShowModuleMenu] = useState(false);
   const [user, setUser] = useState<any>(null);
-  const [data, setData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Form states for various modules
+  // Data States
+  const [data, setData] = useState<any>({
+    kpis: { collected_revenue: 0, outstanding_revenue: 0, total_learners: 0, active_tutors: 0, pending_enquiries: 0 },
+    users: { parents: [], learners: [], tutors: [] },
+    sessions: [],
+    courses: [],
+    assessments: [],
+    enquiries: [],
+    invoices: [],
+    settings: {}
+  });
+
+  // Form states
   const [selectedParent, setSelectedParent] = useState("");
   const [selectedLearner, setSelectedLearner] = useState("");
-  const [newMark, setNewMark] = useState(85);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -35,24 +46,38 @@ export default function AdminDashboard() {
 
   const fetchData = async (token: string) => {
     setIsLoading(true);
+    const headers = { 'Authorization': `Bearer ${token}` };
+    
+    // We use try/catch for each fetch so one failure doesn't break the whole dashboard
     try {
-      const res = await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/dashboard-data', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) setData(await res.json());
-    } catch (e) { console.error(e); } 
-    finally { setIsLoading(false); }
+      const res = await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/dashboard-data', { headers });
+      if (res.ok) {
+        const result = await res.json();
+        setData(result);
+      } else {
+        console.warn("Failed to fetch dashboard data");
+      }
+    } catch (e) {
+      console.error("Dashboard fetch error:", e);
+    } finally {
+      // Regardless of success or failure, stop the spinner after 1 second
+      setTimeout(() => setIsLoading(false), 500);
+    }
   };
 
   const handleLinkFamily = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSubmitting(true);
     const token = localStorage.getItem('edunova_token');
-    await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/link-family', {
-      method: "POST", headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ parent_email: selectedParent, learner_email: selectedLearner })
-    });
-    alert("Family linked!");
-    fetchData(token!);
+    try {
+      await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/link-family', {
+        method: "POST", headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ parent_email: selectedParent, learner_email: selectedLearner })
+      });
+      alert("Family linked successfully!");
+      fetchData(token!);
+    } catch (err) { alert("Error linking family"); }
+    setIsSubmitting(false);
   };
 
   const handleMarkPaid = async (id: number) => {
@@ -63,7 +88,9 @@ export default function AdminDashboard() {
     fetchData(token!);
   };
 
-  if (isLoading || !data) return <div className="flex h-screen items-center justify-center bg-[#0F172A] text-white"><Loader2 className="animate-spin" size={40}/></div>;
+  const handleLogout = () => { localStorage.clear(); router.push('/login/admin'); };
+
+  if (isLoading || !user) return <div className="flex h-screen items-center justify-center bg-[#0F172A] text-blue-500"><Loader2 className="animate-spin" size={40}/></div>;
 
   const modules = [
     { id: "overview", label: "Overview KPIs", icon: LayoutDashboard },
@@ -81,7 +108,7 @@ export default function AdminDashboard() {
   return (
     <div className="flex h-screen bg-[#0F172A] text-slate-300 overflow-hidden font-sans">
       
-      {/* SIDEBAR (Simplified for this view) */}
+      {/* SIDEBAR */}
       <aside className="w-64 bg-[#1E293B] border-r border-slate-700 flex flex-col shrink-0 hidden md:flex">
         <div className="h-16 flex items-center px-6 border-b border-slate-700">
             <h1 className="text-white font-bold text-xl tracking-tight">EduNova <span className="text-blue-500">Core</span></h1>
@@ -89,7 +116,7 @@ export default function AdminDashboard() {
         <div className="flex-grow p-4 space-y-1">
            <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4 pl-2">Main Menu</p>
            <Link href="/" className="flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors text-sm"><LayoutDashboard size={18}/> Public Site</Link>
-           <button onClick={() => { localStorage.clear(); router.push('/login/admin'); }} className="w-full flex items-center gap-3 px-3 py-2 text-red-400 hover:bg-red-500/10 rounded-lg transition-colors text-sm mt-4"><LogOut size={18}/> Secure Logout</button>
+           <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2 text-red-400 hover:bg-red-500/10 rounded-lg transition-colors text-sm mt-4"><LogOut size={18}/> Secure Logout</button>
         </div>
       </aside>
 
@@ -97,16 +124,16 @@ export default function AdminDashboard() {
       <main className="flex-grow flex flex-col h-screen overflow-hidden">
         
         {/* HEADER */}
-        <header className="h-16 bg-[#1E293B] border-b border-slate-700 flex items-center justify-between px-6 shrink-0">
+        <header className="h-16 bg-[#1E293B] border-b border-slate-700 flex items-center justify-between px-6 shrink-0 relative z-30">
           <div className="flex items-center gap-4">
             <button className="md:hidden text-slate-400"><Menu size={24}/></button>
-            <div className="bg-[#0F172A] border border-slate-600 rounded-lg px-4 py-2 flex items-center gap-2 cursor-pointer" onClick={() => setShowModuleMenu(!showModuleMenu)}>
-              <span className="text-sm font-bold text-white">Portal module:</span>
+            <div className="bg-[#0F172A] border border-slate-600 rounded-lg px-4 py-2 flex items-center gap-2 cursor-pointer shadow-sm" onClick={() => setShowModuleMenu(!showModuleMenu)}>
+              <span className="text-sm font-bold text-white hidden md:block">Portal module:</span>
               <span className="text-sm text-blue-400 font-bold">{modules.find(m => m.id === activeModule)?.label}</span>
               <ChevronDown size={16} className={`text-slate-400 transition-transform ${showModuleMenu ? 'rotate-180' : ''}`} />
             </div>
             {showModuleMenu && (
-              <div className="absolute top-16 left-64 md:left-80 w-72 bg-[#1E293B] border border-slate-700 rounded-lg shadow-2xl z-50 py-2">
+              <div className="absolute top-16 left-6 md:left-64 w-72 bg-[#1E293B] border border-slate-700 rounded-lg shadow-2xl z-50 py-2 mt-1">
                 {modules.map(m => (
                   <button key={m.id} onClick={() => { setActiveModule(m.id); setShowModuleMenu(false); }} className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left ${activeModule === m.id ? 'bg-blue-600 text-white font-bold' : 'text-slate-300 hover:bg-slate-800'}`}>
                     <m.icon size={16}/> {m.label}
@@ -118,10 +145,10 @@ export default function AdminDashboard() {
           
           <div className="flex items-center gap-4">
             <div className="bg-[#0F172A] px-3 py-1.5 rounded-full border border-slate-600 text-xs font-bold flex items-center gap-2 text-white">
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> Term 4 • 2026
+              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> {data.settings?.term || 'Term 4 • 2026'}
             </div>
             <div className="bg-blue-600/20 text-blue-400 px-3 py-1.5 rounded-full text-xs font-bold border border-blue-600/30">
-              R {data.kpis.collected_revenue.toLocaleString()} Collected
+              R {data.kpis?.collected_revenue?.toLocaleString() || 0} Collected
             </div>
           </div>
         </header>
@@ -131,32 +158,32 @@ export default function AdminDashboard() {
           
           {/* 1. OVERVIEW KPIs */}
           {activeModule === 'overview' && (
-             <div className="space-y-6 max-w-6xl mx-auto">
+             <div className="space-y-6 max-w-6xl mx-auto animate-in fade-in">
                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                  <div className="bg-[#1E293B] p-5 rounded-xl border border-slate-700">
                    <p className="text-xs text-slate-400 font-bold mb-1">Collected Revenue</p>
-                   <p className="text-2xl font-bold text-white">R {data.kpis.collected_revenue.toLocaleString()}</p>
-                   <p className="text-xs text-orange-400 mt-1">R {data.kpis.outstanding_revenue.toLocaleString()} due</p>
+                   <p className="text-2xl font-bold text-white">R {data.kpis?.collected_revenue?.toLocaleString() || 0}</p>
+                   <p className="text-xs text-orange-400 mt-1">R {data.kpis?.outstanding_revenue?.toLocaleString() || 0} due</p>
                  </div>
                  <div className="bg-[#1E293B] p-5 rounded-xl border border-slate-700">
                    <p className="text-xs text-slate-400 font-bold mb-1">Enrolled Learners</p>
-                   <p className="text-2xl font-bold text-white">{data.kpis.total_learners}</p>
+                   <p className="text-2xl font-bold text-white">{data.kpis?.total_learners || 0}</p>
                  </div>
                  <div className="bg-[#1E293B] p-5 rounded-xl border border-slate-700">
-                   <p className="text-xs text-slate-400 font-bold mb-1">Vetted Tutors</p>
-                   <p className="text-2xl font-bold text-white">2 / 3</p>
-                   <p className="text-xs text-orange-400 mt-1">2 awaiting SACE</p>
+                   <p className="text-xs text-slate-400 font-bold mb-1">Active Tutors</p>
+                   <p className="text-2xl font-bold text-white">{data.kpis?.active_tutors || 0}</p>
                  </div>
                  <div className="bg-[#1E293B] p-5 rounded-xl border border-slate-700">
-                   <p className="text-xs text-slate-400 font-bold mb-1">Term Assessment Avg</p>
-                   <p className="text-2xl font-bold text-white">69.3%</p>
+                   <p className="text-xs text-slate-400 font-bold mb-1">Pending Enquiries</p>
+                   <p className="text-2xl font-bold text-white">{data.kpis?.pending_enquiries || 0}</p>
                  </div>
                </div>
 
                <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700">
                  <h3 className="text-sm font-bold text-white mb-4">Curriculum completion progress</h3>
                  <div className="space-y-4">
-                   {data.courses.map((c: any) => (
+                   {data.courses?.length === 0 ? <p className="text-xs text-slate-500">No courses created yet.</p> : 
+                     data.courses?.map((c: any) => (
                      <div key={c.id}>
                        <div className="flex justify-between text-xs font-bold text-slate-300 mb-1"><span>{c.title} ({c.board})</span><span>{c.syllabus}%</span></div>
                        <div className="w-full bg-slate-800 rounded-full h-2"><div className="bg-blue-500 h-2 rounded-full" style={{ width: `${c.syllabus}%` }}></div></div>
@@ -169,27 +196,28 @@ export default function AdminDashboard() {
 
           {/* 2. USERS & PARENT-CHILD */}
           {activeModule === 'users' && (
-            <div className="max-w-4xl mx-auto space-y-6">
+            <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in">
               <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700">
                 <h3 className="text-sm font-bold text-white mb-4">Link guardian to learner</h3>
-                <form onSubmit={handleLinkFamily} className="flex gap-4 items-center">
-                  <select value={selectedLearner} onChange={e => setSelectedLearner(e.target.value)} className="flex-1 bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5">
+                <form onSubmit={handleLinkFamily} className="flex flex-col md:flex-row gap-4 md:items-center">
+                  <select value={selectedLearner} onChange={e => setSelectedLearner(e.target.value)} className="flex-1 bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5 outline-none">
                     <option value="">Select Learner...</option>
-                    {data.users.learners.map((l: any) => <option key={l.email} value={l.email}>{l.name} ({l.grade})</option>)}
+                    {data.users?.learners?.map((l: any) => <option key={l.email} value={l.email}>{l.name} ({l.grade || 'No Grade'})</option>)}
                   </select>
-                  <select value={selectedParent} onChange={e => setSelectedParent(e.target.value)} className="flex-1 bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5">
+                  <select value={selectedParent} onChange={e => setSelectedParent(e.target.value)} className="flex-1 bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5 outline-none">
                     <option value="">Select Parent...</option>
-                    {data.users.parents.map((p: any) => <option key={p.email} value={p.email}>{p.name}</option>)}
+                    {data.users?.parents?.map((p: any) => <option key={p.email} value={p.email}>{p.name}</option>)}
                   </select>
-                  <button type="submit" className="bg-blue-500 text-white font-bold text-sm px-6 py-2.5 rounded-lg hover:bg-blue-600">Link</button>
+                  <button type="submit" disabled={isSubmitting} className="bg-blue-500 text-white font-bold text-sm px-6 py-2.5 rounded-lg hover:bg-blue-600 disabled:opacity-50">Link</button>
                 </form>
               </div>
               <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700">
                 <h3 className="text-sm font-bold text-white mb-4">Enrolled Learners</h3>
                 <div className="space-y-2">
-                  {data.users.learners.map((l: any) => (
+                  {data.users?.learners?.length === 0 ? <p className="text-xs text-slate-500">No learners registered yet.</p> : 
+                    data.users?.learners?.map((l: any) => (
                     <div key={l.id} className="flex justify-between items-center p-3 bg-[#0F172A] rounded-lg border border-slate-700">
-                      <div><p className="text-sm font-bold text-white">{l.name} • {l.grade}</p><p className="text-xs text-slate-400">{l.email}</p></div>
+                      <div><p className="text-sm font-bold text-white">{l.name} • {l.grade || 'Grade N/A'}</p><p className="text-xs text-slate-400">{l.email}</p></div>
                       <span className="text-xs font-bold bg-green-500/10 text-green-400 px-2 py-1 rounded">Active</span>
                     </div>
                   ))}
@@ -200,20 +228,21 @@ export default function AdminDashboard() {
 
           {/* 3. TUTOR VETTING */}
           {activeModule === 'tutors' && (
-            <div className="max-w-4xl mx-auto space-y-4">
-              {data.users.tutors.map((t: any) => (
+            <div className="max-w-4xl mx-auto space-y-4 animate-in fade-in">
+              {data.users?.tutors?.length === 0 ? <p className="text-slate-500 text-center py-10">No tutor applications found.</p> : 
+                data.users?.tutors?.map((t: any) => (
                 <div key={t.id} className="bg-[#1E293B] p-5 rounded-xl border border-slate-700 flex justify-between items-center">
                   <div>
                     <h3 className="text-lg font-bold text-white">{t.name}</h3>
                     <div className="flex gap-2 mt-2">
                       <span className={`text-xs font-bold px-2 py-0.5 rounded ${t.sace ? 'bg-green-500/20 text-green-400' : 'bg-orange-500/20 text-orange-400'}`}>SACE {t.sace ? 'Verified' : 'Pending'}</span>
                       <span className={`text-xs font-bold px-2 py-0.5 rounded ${t.saps ? 'bg-green-500/20 text-green-400' : 'bg-orange-500/20 text-orange-400'}`}>SAPS {t.saps ? 'Cleared' : 'Pending'}</span>
-                      <span className="text-xs font-bold bg-slate-800 text-slate-300 px-2 py-0.5 rounded">R {t.rate}/hr</span>
+                      <span className="text-xs font-bold bg-slate-800 text-slate-300 px-2 py-0.5 rounded">R {t.rate || 150}/hr</span>
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <button className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold">Approve</button>
-                    <button className="bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-bold">Reject</button>
+                    <button className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-blue-500">Approve</button>
+                    <button className="bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-slate-600">Reject</button>
                   </div>
                 </div>
               ))}
@@ -222,14 +251,15 @@ export default function AdminDashboard() {
 
           {/* 4. COURSES & CURRICULUM */}
           {activeModule === 'courses' && (
-            <div className="max-w-4xl mx-auto space-y-6">
-              <div className="flex gap-4">
-                <input type="text" placeholder="e.g. Grade 12 Economics" className="flex-1 bg-[#1E293B] border border-slate-600 text-white text-sm rounded-lg p-2.5" />
+            <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in">
+              <div className="flex flex-col md:flex-row gap-4">
+                <input type="text" placeholder="e.g. Grade 12 Economics" className="flex-1 bg-[#1E293B] border border-slate-600 text-white text-sm rounded-lg p-2.5 outline-none" />
                 <select className="bg-[#1E293B] border border-slate-600 text-white text-sm rounded-lg p-2.5"><option>CAPS</option><option>IEB</option></select>
                 <button className="bg-blue-500 text-white px-6 py-2.5 rounded-lg font-bold">Add Module</button>
               </div>
               <div className="bg-[#1E293B] rounded-xl border border-slate-700 divide-y divide-slate-700">
-                {data.courses.map((c: any) => (
+                {data.courses?.length === 0 ? <p className="p-4 text-sm text-slate-500">No courses added yet.</p> : 
+                  data.courses?.map((c: any) => (
                   <div key={c.id} className="p-4 flex justify-between items-center">
                     <div>
                       <p className="text-white font-bold text-sm">{c.title} <span className="text-xs text-slate-500 ml-2">{c.board}</span></p>
@@ -247,25 +277,26 @@ export default function AdminDashboard() {
 
           {/* 5. ASSESSMENTS & GRADES */}
           {activeModule === 'assessments' && (
-            <div className="max-w-4xl mx-auto space-y-6">
+            <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in">
               <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700 flex gap-4 items-end">
                 <div className="flex-1">
                   <label className="text-xs font-bold text-slate-400 mb-1 block">Learner Assessment</label>
                   <select className="w-full bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5">
-                    {data.users.learners.map((l: any) => <option key={l.id}>{l.name} — {l.grade}</option>)}
+                    {data.users?.learners?.map((l: any) => <option key={l.id}>{l.name} — {l.grade}</option>)}
                   </select>
                 </div>
                 <div className="w-32">
                   <label className="text-xs font-bold text-slate-400 mb-1 block">Term mark (%)</label>
                   <div className="flex bg-[#0F172A] border border-slate-600 rounded-lg">
                     <button className="px-3 text-slate-400 font-bold">-</button>
-                    <input type="number" value={newMark} onChange={e => setNewMark(Number(e.target.value))} className="w-full bg-transparent text-white text-center text-sm font-bold outline-none" />
+                    <input type="number" defaultValue={85} className="w-full bg-transparent text-white text-center text-sm font-bold outline-none" />
                     <button className="px-3 text-slate-400 font-bold">+</button>
                   </div>
                 </div>
               </div>
               <div className="bg-[#1E293B] rounded-xl border border-slate-700 divide-y divide-slate-700">
-                {data.assessments.map((a: any) => (
+                {data.assessments?.length === 0 ? <p className="p-4 text-sm text-slate-500">No grades recorded yet.</p> :
+                  data.assessments?.map((a: any) => (
                   <div key={a.id} className="p-4 flex justify-between items-center">
                     <div>
                       <p className="text-white font-bold text-sm">{a.learner} <span className="text-slate-500 font-normal ml-1">({a.term})</span></p>
@@ -283,8 +314,9 @@ export default function AdminDashboard() {
 
           {/* 6. LIVE SESSIONS */}
           {activeModule === 'sessions' && (
-            <div className="max-w-4xl mx-auto space-y-4">
-              {data.sessions.map((s: any) => (
+            <div className="max-w-4xl mx-auto space-y-4 animate-in fade-in">
+              {data.sessions?.length === 0 ? <p className="text-slate-500 text-center py-10">No live sessions scheduled.</p> :
+                data.sessions?.map((s: any) => (
                 <div key={s.id} className="bg-[#1E293B] p-5 rounded-xl border border-slate-700 flex justify-between items-center">
                   <div>
                     <p className="text-lg font-bold text-white flex items-center gap-2">{s.subject} <span className={`text-xs px-2 py-0.5 rounded font-bold ${s.status === 'Live' ? 'bg-red-500/20 text-red-400' : s.status === 'Upcoming' ? 'bg-blue-500/20 text-blue-400' : 'bg-slate-700 text-slate-300'}`}>{s.status}</span></p>
@@ -298,16 +330,16 @@ export default function AdminDashboard() {
 
           {/* 7. RESOURCE UPLOADER */}
           {activeModule === 'resources' && (
-            <div className="max-w-4xl mx-auto">
+            <div className="max-w-4xl mx-auto animate-in fade-in">
               <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700 mb-6">
-                <div className="grid grid-cols-3 gap-4 mb-4">
-                  <input type="text" placeholder="Resource title" className="col-span-1 bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5" />
-                  <select className="bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5"><option>Mathematics</option><option>Physical Sciences</option></select>
-                  <select className="bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5"><option>Grade 12</option><option>Grade 11</option></select>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                  <input type="text" placeholder="Resource title" className="col-span-1 bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5 outline-none" />
+                  <select className="bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5 outline-none"><option>Mathematics</option><option>Physical Sciences</option></select>
+                  <select className="bg-[#0F172A] border border-slate-600 text-white text-sm rounded-lg p-2.5 outline-none"><option>Grade 12</option><option>Grade 11</option></select>
                 </div>
-                <div className="flex gap-4">
+                <div className="flex flex-col md:flex-row gap-4">
                    <input type="file" className="flex-1 bg-[#0F172A] border border-slate-600 text-slate-400 text-sm rounded-lg p-2 file:mr-4 file:py-1 file:px-4 file:rounded file:border-0 file:text-xs file:font-bold file:bg-slate-700 file:text-white" />
-                   <button className="bg-blue-500 text-white font-bold text-sm px-6 rounded-lg">Publish resource</button>
+                   <button className="bg-blue-500 text-white font-bold text-sm px-6 rounded-lg py-2">Publish resource</button>
                 </div>
               </div>
             </div>
@@ -315,8 +347,9 @@ export default function AdminDashboard() {
 
           {/* 8. ENQUIRIES */}
           {activeModule === 'enquiries' && (
-            <div className="max-w-4xl mx-auto space-y-4">
-              {data.enquiries.map((e: any) => (
+            <div className="max-w-4xl mx-auto space-y-4 animate-in fade-in">
+              {data.enquiries?.length === 0 ? <p className="text-slate-500 text-center py-10">No enquiries found.</p> :
+                data.enquiries?.map((e: any) => (
                 <div key={e.id} className="bg-[#1E293B] p-5 rounded-xl border border-slate-700 flex justify-between items-center">
                   <div>
                     <p className="text-sm font-bold text-white">{e.parent}</p>
@@ -333,14 +366,15 @@ export default function AdminDashboard() {
 
           {/* 9. ZAR FINANCE */}
           {activeModule === 'finance' && (
-            <div className="max-w-4xl mx-auto space-y-6">
-               <div className="grid grid-cols-3 gap-4">
+            <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in">
+               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                  <div className="bg-[#1E293B] p-4 rounded-xl border border-slate-700"><p className="text-xs text-slate-400 font-bold">Base subject fee (ZAR)</p><p className="text-lg font-bold text-white mt-1">R 950</p></div>
-                 <div className="bg-[#1E293B] p-4 rounded-xl border border-slate-700"><p className="text-xs text-slate-400 font-bold">Collected (ZAR)</p><p className="text-lg font-bold text-white mt-1">R {data.kpis.collected_revenue.toLocaleString()}</p></div>
-                 <div className="bg-[#1E293B] p-4 rounded-xl border border-slate-700"><p className="text-xs text-slate-400 font-bold">Outstanding (ZAR)</p><p className="text-lg font-bold text-white mt-1 text-orange-400">R {data.kpis.outstanding_revenue.toLocaleString()}</p></div>
+                 <div className="bg-[#1E293B] p-4 rounded-xl border border-slate-700"><p className="text-xs text-slate-400 font-bold">Collected (ZAR)</p><p className="text-lg font-bold text-white mt-1">R {data.kpis?.collected_revenue?.toLocaleString() || 0}</p></div>
+                 <div className="bg-[#1E293B] p-4 rounded-xl border border-slate-700"><p className="text-xs text-slate-400 font-bold">Outstanding (ZAR)</p><p className="text-lg font-bold text-white mt-1 text-orange-400">R {data.kpis?.outstanding_revenue?.toLocaleString() || 0}</p></div>
                </div>
                <div className="bg-[#1E293B] rounded-xl border border-slate-700 divide-y divide-slate-700">
-                  {data.invoices.map((inv: any) => (
+                  {data.invoices?.length === 0 ? <p className="p-4 text-sm text-slate-500">No invoices generated yet.</p> :
+                    data.invoices?.map((inv: any) => (
                     <div key={inv.id} className="p-4 flex justify-between items-center">
                       <div>
                         <p className="text-white font-bold text-sm">{inv.family} • R {inv.amount}</p>
@@ -349,7 +383,7 @@ export default function AdminDashboard() {
                       {inv.status === 'Paid' ? <span className="text-xs font-bold bg-green-500/20 text-green-400 px-3 py-1 rounded-full">Paid</span> : (
                         <div className="flex gap-2">
                           <span className="text-xs font-bold bg-slate-800 text-slate-300 px-3 py-1 rounded-full">{inv.status}</span>
-                          <button onClick={() => handleMarkPaid(inv.id)} className="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-lg">Mark paid</button>
+                          <button onClick={() => handleMarkPaid(inv.id)} className="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-lg hover:bg-blue-500">Mark paid</button>
                         </div>
                       )}
                     </div>
@@ -360,11 +394,11 @@ export default function AdminDashboard() {
 
           {/* 10. SYSTEM SETTINGS */}
           {activeModule === 'settings' && (
-            <div className="max-w-3xl mx-auto space-y-6">
+            <div className="max-w-3xl mx-auto space-y-6 animate-in fade-in">
               <div className="bg-[#1E293B] p-6 rounded-xl border border-slate-700">
                 <h3 className="text-sm font-bold text-white mb-4">Active term</h3>
                 <div className="flex justify-between items-center bg-[#0F172A] p-3 rounded-lg border border-slate-600 mb-6">
-                   <span className="text-sm font-bold text-white">Term 4 • 2026</span>
+                   <span className="text-sm font-bold text-white">{data.settings?.term || 'Term 4 • 2026'}</span>
                    <span className="text-xs text-slate-400">South African Rand (ZAR) • 15% SARS VAT</span>
                 </div>
                 
