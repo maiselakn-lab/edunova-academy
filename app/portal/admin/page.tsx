@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Users, GraduationCap, CreditCard, ShieldCheck, 
   Settings, LogOut, Bell, Menu, Activity, Video, MessageSquare, 
   BarChart3, BookMarked, Globe, Link as LinkIcon, CheckCircle, 
-  Mail, ArrowLeft, Loader2, UserPlus, FileText, Upload, PlusCircle, 
+  Mail, Loader2, UserPlus, FileText, Upload, PlusCircle, 
   Trash2, X, Calendar, Building2, Edit, Newspaper, ChevronDown, TrendingUp
 } from 'lucide-react';
 
@@ -15,11 +15,8 @@ export default function AdminDashboard() {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [user, setUser] = useState<any>(null);
-  
-  // Navigation
   const [activeModule, setActiveModule] = useState("overview");
   
-  // Data States
   const [data, setData] = useState<any>({
     kpis: { collected_revenue: 0, outstanding_revenue: 0, total_learners: 0, active_tutors: 0, pending_enquiries: 0 },
     users: { parents: [], learners: [], tutors: [] },
@@ -32,9 +29,9 @@ export default function AdminDashboard() {
   });
   const [isLoading, setIsLoading] = useState(true);
 
-  // Form States
+  // Forms & Modals
   const [showAddUser, setShowAddUser] = useState(false);
-  const [newUser, setNewUser] = useState({ email: "", first_name: "", last_name: "", role: "learner", password: "" });
+  const [newUser, setNewUser] = useState({ email: "", first_name: "", last_name: "", role: "learner", password: "", academic_level: "Secondary" });
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   const [parentEmail, setParentEmail] = useState("");
@@ -51,14 +48,6 @@ export default function AdminDashboard() {
   const [resDesc, setResDesc] = useState("");
   const [resUrl, setResUrl] = useState("");
   const [uploadSuccess, setUploadSuccess] = useState(false);
-
-  // Website Form
-  const [heroTitle, setHeroTitle] = useState("Leading Academic Excellence.");
-  const [heroSubtitle, setHeroSubtitle] = useState("A premier integrated online institution merging digital learning and institutional management.");
-
-  // News Form
-  const [newsTitle, setNewsTitle] = useState("");
-  const [newsContent, setNewsContent] = useState("");
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -84,6 +73,7 @@ export default function AdminDashboard() {
     e.preventDefault();
     setIsSubmitting(true);
     const token = localStorage.getItem('edunova_token');
+    // Add the specific academic level in a real scenario
     const res = await fetch('https://edunova-academy-qkk5.onrender.com/api/admin/users', {
       method: "POST", headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
       body: JSON.stringify(newUser)
@@ -91,13 +81,13 @@ export default function AdminDashboard() {
     if (res.ok) { 
       setShowAddUser(false); 
       fetchData(token!); 
-      setNewUser({ email: "", first_name: "", last_name: "", role: "learner", password: "" }); 
-    } else { alert("Failed to create user. Email might exist."); }
+      setNewUser({ email: "", first_name: "", last_name: "", role: "learner", password: "", academic_level: "Secondary" }); 
+    } else { alert("Failed to create user."); }
     setIsSubmitting(false);
   };
 
   const handleDeleteUser = async (email: string) => {
-    if (!confirm(`Are you sure you want to delete ${email}?`)) return;
+    if (!confirm(`Delete ${email}?`)) return;
     const token = localStorage.getItem('edunova_token');
     await fetch(`https://edunova-academy-qkk5.onrender.com/api/admin/users/${email}`, {
       method: "DELETE", headers: { 'Authorization': `Bearer ${token}` }
@@ -156,6 +146,14 @@ export default function AdminDashboard() {
     { id: "settings", label: "System Settings", icon: Settings },
   ];
 
+  // Group learners by academic level
+  const learnersByLevel = data.users?.learners?.reduce((acc: any, learner: any) => {
+    const level = learner.level || "Secondary";
+    if (!acc[level]) acc[level] = [];
+    acc[level].push(learner);
+    return acc;
+  }, {});
+
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden font-sans">
       
@@ -208,14 +206,15 @@ export default function AdminDashboard() {
         {/* DYNAMIC CONTENT */}
         <div className="flex-grow overflow-y-auto p-8 relative">
           
-          {/* 1. OVERVIEW */}
+          {/* 1. OVERVIEW KPIs */}
           {activeModule === 'overview' && (
             <div className="space-y-8 animate-in fade-in">
+              {/* Top KPI Cards */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-[#0B132B]">
                   <p className="text-sm text-gray-500 font-bold mb-1">Collected Revenue</p>
                   <p className="text-3xl font-bold text-[#0B132B]">R {data.kpis?.collected_revenue?.toLocaleString() || 0}</p>
-                  <p className="text-xs text-orange-400 mt-1">R {data.kpis?.outstanding_revenue?.toLocaleString() || 0} due</p>
+                  <p className="text-xs text-orange-500 mt-1 font-bold">R {data.kpis?.outstanding_revenue?.toLocaleString() || 0} due</p>
                 </div>
                 <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm border-t-4 border-t-blue-500">
                   <p className="text-sm text-gray-500 font-bold mb-1">Enrolled Learners</p>
@@ -231,13 +230,20 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
+              {/* Curriculum Progress */}
               <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                <h3 className="text-lg font-bold text-[#0B132B] mb-4">Curriculum completion progress</h3>
+                <div className="flex justify-between items-center mb-6">
+                   <h3 className="text-lg font-bold text-[#0B132B]">Curriculum completion progress</h3>
+                   <span className="text-xs font-bold text-gray-500">CAPS & IEB cohorts</span>
+                </div>
                 <div className="space-y-4">
                   {data.courses?.length === 0 ? <p className="text-sm text-gray-500">No courses created yet.</p> : 
                     data.courses?.map((c: any) => (
                     <div key={c.id}>
-                      <div className="flex justify-between text-xs font-bold text-gray-700 mb-1"><span>{c.title} ({c.board})</span><span>{c.syllabus}%</span></div>
+                      <div className="flex justify-between text-xs font-bold text-gray-700 mb-1">
+                        <span>{c.title} ({c.board}) - {c.level}</span>
+                        <span>{c.syllabus}%</span>
+                      </div>
                       <div className="w-full bg-gray-100 rounded-full h-2"><div className="bg-blue-500 h-2 rounded-full" style={{ width: `${c.syllabus}%` }}></div></div>
                     </div>
                   ))}
@@ -246,17 +252,18 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* 2. USERS */}
+          {/* 2. USERS & PARENT-CHILD */}
           {activeModule === 'users' && (
             <div className="space-y-6 animate-in fade-in">
               <div className="flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-[#0B132B]">User Management</h2>
+                <h2 className="text-2xl font-bold text-[#0B132B]">Users & Parent-Child</h2>
                 <button onClick={() => setShowAddUser(true)} className="bg-[#0B132B] text-white px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-900 transition-colors shadow-md">
                   <UserPlus size={18} /> Add New User
                 </button>
               </div>
               
-              <div className="grid md:grid-cols-2 gap-6">
+              <div className="grid md:grid-cols-3 gap-6">
+                {/* Link Form */}
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
                   <h3 className="font-bold text-[#0B132B] mb-4">Link Parent to Learner</h3>
                   {linkMsg && <div className="mb-4 p-2 bg-blue-50 text-blue-700 rounded text-sm">{linkMsg}</div>}
@@ -267,20 +274,32 @@ export default function AdminDashboard() {
                   </form>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                  <h3 className="font-bold text-[#0B132B] mb-4">All Users</h3>
-                  <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-2">
-                    {data.users?.learners?.map((l: any) => (
-                      <div key={l.id} className="flex justify-between items-center p-2 bg-gray-50 rounded-lg text-sm border border-gray-100">
-                        <div><p className="font-bold text-[#0B132B]">{l.name}</p><p className="text-xs text-gray-500">{l.email}</p></div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded uppercase">Learner</span>
-                          <button onClick={() => handleDeleteUser(l.email)} className="text-red-500 hover:text-red-700 p-1"><Trash2 size={16}/></button>
-                        </div>
+                {/* All Users List (Grouped by Level) */}
+                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 col-span-2">
+                  <h3 className="font-bold text-[#0B132B] mb-4">All Users Directory</h3>
+                  <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+                    
+                    {/* Render learners grouped by level */}
+                    {Object.entries(learnersByLevel || {}).map(([level, learners]: [string, any]) => (
+                      <div key={level}>
+                        <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">{level} Level</h4>
+                        {learners.map((l: any) => (
+                          <div key={l.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg text-sm border border-gray-100 mb-2">
+                            <div>
+                              <p className="font-bold text-[#0B132B]">{l.name}</p>
+                              <p className="text-xs text-gray-500">{l.email} • {l.grade}</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded uppercase">Learner</span>
+                              <button onClick={() => handleDeleteUser(l.email)} className="text-red-500 hover:text-red-700 p-1"><Trash2 size={16}/></button>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     ))}
+
                     {data.users?.parents?.map((p: any) => (
-                      <div key={p.id} className="flex justify-between items-center p-2 bg-gray-50 rounded-lg text-sm border border-gray-100">
+                      <div key={p.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg text-sm border border-gray-100 mb-2">
                         <div><p className="font-bold text-[#0B132B]">{p.name}</p><p className="text-xs text-gray-500">{p.email}</p></div>
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold bg-green-100 text-green-700 px-2 py-0.5 rounded uppercase">Parent</span>
@@ -298,20 +317,20 @@ export default function AdminDashboard() {
           {activeModule === 'tutors' && (
             <div className="space-y-4 animate-in fade-in">
               <h2 className="text-2xl font-bold text-[#0B132B] mb-4">Tutor Vetting</h2>
-              {data.users?.tutors?.length === 0 ? <p className="text-gray-500">No tutor applications found.</p> : 
+              {data.users?.tutors?.length === 0 ? <p className="text-gray-500">No tutors found.</p> : 
                 data.users?.tutors?.map((t: any) => (
-                <div key={t.id} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex justify-between items-center">
+                <div key={t.id} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col md:flex-row justify-between md:items-center gap-4">
                   <div>
                     <h3 className="text-lg font-bold text-[#0B132B]">{t.name}</h3>
+                    <p className="text-xs font-bold text-gray-500 mt-1">{t.subjects} • R {t.rate || 150}/hr</p>
                     <div className="flex gap-2 mt-2">
                       <span className={`text-xs font-bold px-2 py-0.5 rounded ${t.sace ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>SACE {t.sace ? 'Verified' : 'Pending'}</span>
                       <span className={`text-xs font-bold px-2 py-0.5 rounded ${t.saps ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>SAPS {t.saps ? 'Cleared' : 'Pending'}</span>
-                      <span className="text-xs font-bold bg-gray-100 text-gray-700 px-2 py-0.5 rounded">R {t.rate || 150}/hr</span>
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <button className="bg-green-500 text-white px-4 py-2 rounded-lg text-sm font-bold">Approve</button>
-                    <button className="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm font-bold">Reject</button>
+                    <button className="bg-green-500 text-white px-6 py-2 rounded-lg text-sm font-bold shadow-sm hover:bg-green-600">Approve</button>
+                    <button className="bg-gray-100 text-gray-700 px-6 py-2 rounded-lg text-sm font-bold shadow-sm hover:bg-gray-200">Reject</button>
                   </div>
                 </div>
               ))}
@@ -322,18 +341,19 @@ export default function AdminDashboard() {
           {activeModule === 'courses' && (
             <div className="space-y-6 animate-in fade-in">
               <h2 className="text-2xl font-bold text-[#0B132B] mb-4">Courses & Curriculum</h2>
-              <div className="flex flex-col md:flex-row gap-4">
+              <div className="flex flex-col md:flex-row gap-4 mb-6">
                 <input type="text" placeholder="e.g. Grade 12 Economics" className="flex-1 bg-white border border-gray-300 text-sm rounded-lg p-2.5 outline-none" />
-                <select className="bg-white border border-gray-300 text-sm rounded-lg p-2.5"><option>CAPS</option><option>IEB</option></select>
-                <button className="bg-[#0B132B] text-white px-6 py-2.5 rounded-lg font-bold">Add Module</button>
+                <select className="bg-white border border-gray-300 text-sm rounded-lg p-2.5"><option>Primary</option><option>Secondary</option><option>TVET</option><option>University</option></select>
+                <select className="bg-white border border-gray-300 text-sm rounded-lg p-2.5"><option>CAPS</option><option>IEB</option><option>NATED</option></select>
+                <button className="bg-[#0B132B] text-white px-6 py-2.5 rounded-lg font-bold shadow-sm">Add Module</button>
               </div>
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm divide-y divide-gray-100">
                 {data.courses?.length === 0 ? <p className="p-4 text-sm text-gray-500">No courses added yet.</p> : 
                   data.courses?.map((c: any) => (
                   <div key={c.id} className="p-4 flex justify-between items-center">
                     <div>
-                      <p className="text-gray-900 font-bold text-sm">{c.title} <span className="text-xs text-gray-500 ml-2">{c.board}</span></p>
-                      <p className="text-xs text-gray-500 mt-1">{c.enrolled} seats • {c.syllabus}% covered</p>
+                      <p className="text-gray-900 font-bold text-sm">{c.title} <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded ml-2">{c.board}</span></p>
+                      <p className="text-xs text-gray-500 mt-1">{c.grade} • {c.enrolled} seats • {c.syllabus}% covered</p>
                     </div>
                     <div className="flex items-center gap-4">
                       <span className="text-xs font-bold text-gray-700">Published</span>
@@ -349,14 +369,14 @@ export default function AdminDashboard() {
           {activeModule === 'assessments' && (
             <div className="space-y-6 animate-in fade-in">
               <h2 className="text-2xl font-bold text-[#0B132B] mb-4">Assessments & Grades</h2>
-              <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex gap-4 items-end">
+              <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex gap-4 items-end mb-6">
                 <div className="flex-1">
                   <label className="text-xs font-bold text-gray-500 mb-1 block">Learner Assessment</label>
                   <select className="w-full bg-white border border-gray-300 text-gray-900 text-sm rounded-lg p-2.5">
                     {data.users?.learners?.map((l: any) => <option key={l.id}>{l.name} — {l.grade}</option>)}
                   </select>
                 </div>
-                <div className="w-32">
+                <div className="w-48">
                   <label className="text-xs font-bold text-gray-500 mb-1 block">Term mark (%)</label>
                   <div className="flex bg-white border border-gray-300 rounded-lg">
                     <button className="px-3 text-gray-500 font-bold">-</button>
@@ -383,7 +403,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* 6. SESSIONS */}
+          {/* 6. LIVE SESSIONS */}
           {activeModule === 'sessions' && (
             <div className="space-y-4 animate-in fade-in">
               <h2 className="text-2xl font-bold text-[#0B132B] mb-4">Live Sessions</h2>
@@ -413,7 +433,7 @@ export default function AdminDashboard() {
                       <option>Mathematics</option><option>Physical Sciences</option><option>English</option>
                     </select>
                     <select value={resGrade} onChange={e => setResGrade(e.target.value)} className="bg-white border border-gray-300 text-gray-900 text-sm rounded-lg p-2.5 outline-none">
-                      <option>Grade 12</option><option>Grade 11</option><option>Grade 10</option>
+                      <option>Grade 12</option><option>Grade 11</option><option>Grade 10</option><option>N4</option><option>1st Year</option>
                     </select>
                   </div>
                   <textarea required placeholder="Description" value={resDesc} onChange={e => setResDesc(e.target.value)} className="w-full p-3 border border-gray-300 rounded-lg h-24" />
@@ -448,7 +468,7 @@ export default function AdminDashboard() {
           {activeModule === 'finance' && (
             <div className="space-y-6 animate-in fade-in">
               <h2 className="text-2xl font-bold text-[#0B132B] mb-4">ZAR Finance & Billing</h2>
-               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                  <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm"><p className="text-xs text-gray-500 font-bold">Base subject fee (ZAR)</p><p className="text-lg font-bold text-[#0B132B] mt-1">R 950</p></div>
                  <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm"><p className="text-xs text-gray-500 font-bold">Collected (ZAR)</p><p className="text-lg font-bold text-[#0B132B] mt-1">R {data.kpis?.collected_revenue?.toLocaleString() || 0}</p></div>
                  <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm"><p className="text-xs text-gray-500 font-bold">Outstanding (ZAR)</p><p className="text-lg font-bold text-[#0B132B] mt-1 text-orange-500">R {data.kpis?.outstanding_revenue?.toLocaleString() || 0}</p></div>
@@ -521,6 +541,14 @@ export default function AdminDashboard() {
                     <option value="tutor">Tutor</option>
                     <option value="admin">Admin</option>
                   </select>
+                  {newUser.role === 'learner' && (
+                    <select value={newUser.academic_level} onChange={e => setNewUser({...newUser, academic_level: e.target.value})} className="w-full p-3 border border-gray-300 rounded-lg bg-white">
+                      <option value="Primary">Primary School</option>
+                      <option value="Secondary">Secondary School</option>
+                      <option value="TVET">TVET / College</option>
+                      <option value="University">University</option>
+                    </select>
+                  )}
                   <button type="submit" disabled={isSubmitting} className="w-full bg-[#0B132B] text-white py-3 rounded-lg font-bold">
                     {isSubmitting ? "Creating..." : "Create User"}
                   </button>
