@@ -1,39 +1,47 @@
 import os
-import random
+import secrets
 from datetime import datetime, timedelta
-from fastapi import FastAPI, HTTPException, Depends, status
+from typing import Optional, List
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, Depends, HTTPException, status, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer
-from pydantic import BaseModel
-from dotenv import load_dotenv
-from sqlalchemy.orm import Session
-from passlib.context import CryptContext
 from jose import JWTError, jwt
-
-# Load environment variables
-load_dotenv()
+from passlib.context import CryptContext
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy.orm import Session
+from sqlalchemy import func, desc
 
 import models
 from database import engine, SessionLocal
 
-# Create tables
+load_dotenv()
 models.Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="THINK EduNova Backend")
+APP_ENV = os.getenv("APP_ENV", "development")
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY:
+    if APP_ENV == "production":
+        raise RuntimeError("SECRET_KEY must be configured in production.")
+    SECRET_KEY = secrets.token_urlsafe(48)
 
-# CORS Configuration
+ALGORITHM = "HS256"
+ACCESS_TOKEN_MINUTES = int(os.getenv("ACCESS_TOKEN_MINUTES", "480"))
+FRONTEND_ORIGINS = [x.strip() for x in os.getenv("FRONTEND_ORIGINS", "http://localhost:3000").split(",") if x.strip()]
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
+
+app = FastAPI(title="Think EduNova Academy — Super Admin API", version="2.0.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=FRONTEND_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
-SECRET_KEY = os.getenv("SECRET_KEY", "edunova-secret-key-2026")
-ALGORITHM = "HS256"
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/login")
 
 def get_db():
     db = SessionLocal()
@@ -42,36 +50,68 @@ def get_db():
     finally:
         db.close()
 
+
+def audit(db: Session, actor, action: str, entity_type: str = None,
+          entity_id: str = None, details: str = None, request: Request = None):
+    entry = models.AuditLog(
+        actor_user_id=actor.id, actor_email=actor.email, action=action,
+        entity_type=entity_type, entity_id=str(entity_id) if entity_id is not None else None,
+        details=details, ip_address=request.client.host if request and request.client else None,
+    )
+    db.add(entry)
+
+
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    err = HTTPException(status_code=401, detail="Invalid or expired authentication session",
+                        headers={"WWW-Authenticate": "Bearer"})
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        email: str = payload.get("sub")
-        user = db.query(models.User).filter(models.User.email == email).first()
-        if user is None:
-            raise HTTPException(status_code=401, detail="User not found")
-        return user
+        email = payload.get("sub")
+        token_role = payload.get("role")
+        if not email:
+            raise err
     except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
+        raise err
+    user = db.query(models.User).filter(models.User.email == email).first()
+    if not user or not user.is_active or user.status != "active":
+        raise err
+    if token_role != user.role:
+        raise err
+    return user
 
-# --- PYDANTIC MODELS FOR REQUESTS ---
 
-class UserLogin(BaseModel):
-    email: str
+def require_roles(*roles):
+    def dependency(user: models.User = Depends(get_current_user)):
+        if user.role not in roles:
+            raise HTTPException(status_code=403, detail="You do not have permission to perform this action.")
+        return user
+    return dependency
+
+SuperAdmin = Depends(require_roles("super_admin"))
+AdminOrSuperAdmin = Depends(require_roles("super_admin", "admin"))
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
     password: str
-    role: str
+    role: Optional[str] = None
 
 class UserCreate(BaseModel):
-    email: str
-    first_name: str
-    last_name: str
+    email: EmailStr
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
     role: str
-    password: str
-    grade: str = None
-    faculty: str = None
+    password: str = Field(min_length=12, max_length=128)
+    grade: Optional[str] = None
+    faculty: Optional[str] = None
+
+class UserStatusUpdate(BaseModel):
+    is_active: bool
+    reason: str = Field(min_length=3, max_length=500)
 
 class LinkFamilyRequest(BaseModel):
-    parent_email: str
-    learner_email: str
+    parent_email: EmailStr
+    learner_email: EmailStr
 
 class CourseCreate(BaseModel):
     title: str
@@ -81,351 +121,429 @@ class CourseCreate(BaseModel):
 
 class SessionCreate(BaseModel):
     title: str
-    tutor_id: str
+    tutor_id: EmailStr
+    student_email: Optional[EmailStr] = None
     date: str
     time: str
-    meeting_link: str
+    meeting_link: Optional[str] = None
 
 class ResourceCreate(BaseModel):
     title: str
-    course_id: str
-    type: str
+    type: str = "PDF"
     file_url: str
+    subject: Optional[str] = None
+    academic_level: Optional[str] = None
+    grade: Optional[str] = None
 
 class InvoiceCreate(BaseModel):
     family: str
-    amount: float
-    gateway: str
+    amount: float = Field(gt=0)
     desc: str
 
-class ApproveTutorRequest(BaseModel):
-    verified: bool
+class TutorVerification(BaseModel):
+    sace_verified: bool
+    saps_cleared: bool
 
-class ResolveEnquiryRequest(BaseModel):
+class EnquiryUpdate(BaseModel):
     status: str
 
-class AcadAIPromptRequest(BaseModel):
-    system_prompt: str
+class PromptUpdate(BaseModel):
+    system_prompt: str = Field(min_length=20, max_length=20000)
 
-class SettingsUpdateRequest(BaseModel):
+class SettingsUpdate(BaseModel):
     active_term: str
-    commission_split: int
+    commission_split: int = Field(ge=0, le=100)
     popia_consent_required: bool
     maintenance_mode: bool
     allow_registrations: bool
 
-# --- AUTHENTICATION ---
+class InvoiceManualPayment(BaseModel):
+    reference: str = Field(min_length=3, max_length=100)
+    reason: str = Field(min_length=5, max_length=500)
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "service": "edunova-api", "environment": APP_ENV}
+
 
 @app.post("/api/login")
-def login(user: UserLogin, db: Session = Depends(get_db)):
-    db_user = db.query(models.User).filter(models.User.email == user.email).first()
-    if not db_user or not pwd_context.verify(user.password, db_user.hashed_password):
-        raise HTTPException(status_code=401, detail="Invalid credentials")
-    
-    if db_user.role != user.role:
-        raise HTTPException(status_code=403, detail="Wrong portal for this role")
-        
-    access_token = jwt.encode(
-        {"sub": db_user.email, "role": db_user.role, "exp": datetime.utcnow() + timedelta(days=7)},
-        SECRET_KEY, algorithm=ALGORITHM
-    )
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(func.lower(models.User.email) == payload.email.lower()).first()
+    if not user or not pwd_context.verify(payload.password, user.hashed_password):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    if not user.is_active or user.status != "active":
+        raise HTTPException(status_code=403, detail="This account is inactive.")
+    if payload.role and payload.role != user.role:
+        raise HTTPException(status_code=403, detail="Wrong portal for this role.")
+    expires = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_MINUTES)
+    token = jwt.encode({"sub": user.email, "role": user.role, "exp": expires}, SECRET_KEY, algorithm=ALGORITHM)
+    audit(db, user, "login", "user", user.id, "Successful login", request)
+    db.commit()
+    return {"access_token": token, "token_type": "bearer",
+            "user": {"id": user.id, "email": user.email, "first_name": user.first_name,
+                     "last_name": user.last_name, "role": user.role}}
+
+
+@app.get("/api/me")
+def me(user: models.User = Depends(get_current_user)):
+    return {"id": user.id, "email": user.email, "first_name": user.first_name,
+            "last_name": user.last_name, "role": user.role}
+
+
+def settings_dict(s):
+    return {"active_term": s.active_term, "base_subject_fee": s.base_subject_fee,
+            "currency": s.currency, "require_sace": s.require_sace,
+            "automated_reminders": s.automated_reminders, "include_vat": s.include_vat,
+            "commission_split": s.commission_split,
+            "popia_consent_required": s.popia_consent_required,
+            "maintenance_mode": s.maintenance_mode,
+            "allow_registrations": s.allow_registrations}
+
+
+def audit_dict(a):
+    return {"id": a.id, "timestamp": a.created_at.isoformat() + "Z" if a.created_at else None,
+            "actor": a.actor_email, "action": a.action, "entity_type": a.entity_type,
+            "entity_id": a.entity_id, "details": a.details, "ip_address": a.ip_address}
+
+
+def user_dict(u):
+    return {"id": u.id, "email": u.email, "first_name": u.first_name, "last_name": u.last_name,
+            "role": u.role, "is_active": u.is_active, "status": u.status,
+            "academic_level": u.academic_level, "grade_level": u.grade_level,
+            "subjects": u.subjects, "hourly_rate": u.hourly_rate,
+            "sace_verified": u.sace_verified, "saps_cleared": u.saps_cleared}
+
+
+@app.get("/api/super-admin/overview")
+def super_admin_overview(user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    total_users = db.query(models.User).count()
+    active_users = db.query(models.User).filter(models.User.is_active.is_(True), models.User.status == "active").count()
+    parents = db.query(models.User).filter(models.User.role == "parent").count()
+    learners = db.query(models.User).filter(models.User.role.in_(["learner", "student"])).count()
+    tutors = db.query(models.User).filter(models.User.role == "tutor").count()
+    admins = db.query(models.User).filter(models.User.role.in_(["admin", "super_admin"])).count()
+    paid = db.query(func.coalesce(func.sum(models.Invoice.amount), 0)).filter(models.Invoice.status == "Paid").scalar()
+    due = db.query(func.coalesce(func.sum(models.Invoice.amount), 0)).filter(models.Invoice.status != "Paid").scalar()
+    open_enquiries = db.query(models.TutoringEnquiry).filter(models.TutoringEnquiry.status == "Open").count()
+    pending_applications = db.query(models.TutorApplication).filter(models.TutorApplication.status == "pending").count()
+    courses = db.query(models.CourseModule).count()
+    sessions = db.query(models.LessonSession).count()
+    upcoming_sessions = db.query(models.LessonSession).filter(models.LessonSession.status == "Upcoming").count()
+    assessments = db.query(models.LearnerAssessment).count()
+    recent = db.query(models.AuditLog).order_by(desc(models.AuditLog.created_at)).limit(12).all()
+    settings = db.query(models.SystemSetting).first()
+    if settings is None:
+        settings = models.SystemSetting()
+        db.add(settings)
+        db.commit()
+        db.refresh(settings)
     return {
-        "access_token": access_token,
-        "user": {
-            "email": db_user.email,
-            "first_name": db_user.first_name,
-            "last_name": db_user.last_name,
-            "role": db_user.role
-        }
+        "kpis": {"total_users": total_users, "active_users": active_users, "parents": parents,
+                 "learners": learners, "tutors": tutors, "administrators": admins,
+                 "collected_revenue": float(paid or 0), "outstanding_revenue": float(due or 0),
+                 "open_enquiries": open_enquiries, "pending_tutor_applications": pending_applications,
+                 "courses": courses, "sessions": sessions, "upcoming_sessions": upcoming_sessions,
+                 "assessments": assessments},
+        "settings": settings_dict(settings),
+        "recent_activity": [audit_dict(x) for x in recent],
+        "environment": APP_ENV,
+        "generated_at": datetime.utcnow().isoformat() + "Z",
     }
 
-# --- ADMIN DASHBOARD DATA ---
 
-@app.get("/api/admin/dashboard-data")
-def get_admin_dashboard_data(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403, detail="Admin access only")
-    
-    invoices = db.query(models.Invoice).all()
-    collected = sum([i.amount for i in invoices if i.status == "Paid"])
-    outstanding = sum([i.amount for i in invoices if i.status != "Paid"])
-    
-    users = db.query(models.User).all()
-    parents = [u for u in users if u.role == "parent"]
-    learners = [u for u in users if u.role in ["learner", "student"]]
-    tutors = [u for u in users if u.role == "tutor"]
-    
-    sessions = db.query(models.LessonSession).all()
-    courses = db.query(models.CourseModule).all()
-    assessments = db.query(models.LearnerAssessment).all()
-    enquiries = db.query(models.TutoringEnquiry).all()
-    resources = db.query(models.Resource).all()
-    
+@app.get("/api/super-admin/users")
+def list_users(q: Optional[str] = None, role: Optional[str] = None, page: int = 1,
+               page_size: int = 25, user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    page = max(1, page)
+    page_size = min(max(1, page_size), 100)
+    query = db.query(models.User)
+    if q:
+        term = f"%{q.strip()}%"
+        query = query.filter((models.User.email.ilike(term)) | (models.User.first_name.ilike(term)) | (models.User.last_name.ilike(term)))
+    if role:
+        query = query.filter(models.User.role == role)
+    total = query.count()
+    rows = query.order_by(models.User.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    return {"items": [user_dict(x) for x in rows], "total": total, "page": page, "page_size": page_size}
+
+
+@app.post("/api/super-admin/users")
+def create_user(payload: UserCreate, request: Request, user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    allowed = {"admin", "academic_manager", "finance_manager", "tutor_manager", "support_agent",
+               "tutor", "parent", "learner", "student"}
+    if payload.role not in allowed:
+        raise HTTPException(status_code=400, detail="Unsupported role.")
+    email = payload.email.lower()
+    if db.query(models.User).filter(func.lower(models.User.email) == email).first():
+        raise HTTPException(status_code=409, detail="Email already exists.")
+    new_user = models.User(email=email, first_name=payload.first_name.strip(),
+                           last_name=payload.last_name.strip(), role=payload.role,
+                           hashed_password=pwd_context.hash(payload.password),
+                           grade_level=payload.grade, academic_level=payload.faculty)
+    db.add(new_user)
+    db.flush()
+    audit(db, user, "user_created", "user", new_user.id, f"Created {payload.role}", request)
+    db.commit()
+    return {"message": "User created", "user": user_dict(new_user)}
+
+
+@app.patch("/api/super-admin/users/{user_id}/status")
+def update_user_status(user_id: int, payload: UserStatusUpdate, request: Request,
+                       user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    target = db.query(models.User).filter(models.User.id == user_id).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target.id == user.id:
+        raise HTTPException(status_code=400, detail="You cannot deactivate yourself.")
+    target.is_active = payload.is_active
+    target.status = "active" if payload.is_active else "suspended"
+    audit(db, user, "user_status_changed", "user", target.id, payload.reason, request)
+    db.commit()
+    return {"message": "Status updated", "user": user_dict(target)}
+
+
+@app.post("/api/super-admin/link-family")
+def link_family(payload: LinkFamilyRequest, request: Request,
+                user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    parent = db.query(models.User).filter(func.lower(models.User.email) == payload.parent_email.lower(), models.User.role == "parent").first()
+    learner = db.query(models.User).filter(func.lower(models.User.email) == payload.learner_email.lower(), models.User.role.in_(["learner", "student"])).first()
+    if not parent or not learner:
+        raise HTTPException(status_code=404, detail="Parent or learner not found.")
+    if db.query(models.ParentChildLink).filter_by(parent_id=parent.id, learner_id=learner.id).first():
+        raise HTTPException(status_code=409, detail="Already linked.")
+    db.add(models.ParentChildLink(parent_id=parent.id, learner_id=learner.id))
+    audit(db, user, "family_link_created", "parent_child_link", f"{parent.id}:{learner.id}", None, request)
+    db.commit()
+    return {"message": "Linked successfully"}
+
+
+@app.get("/api/super-admin/courses")
+def list_courses(user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    rows = db.query(models.CourseModule).order_by(models.CourseModule.id.desc()).all()
+    return [{"id": x.id, "title": x.title, "board": x.curriculum_board, "level": x.academic_level,
+             "grade": x.grade_level, "enrolled": x.enrollment_count,
+             "syllabus_covered": x.syllabus_covered, "published": x.is_published} for x in rows]
+
+
+@app.post("/api/super-admin/courses")
+def create_course(payload: CourseCreate, request: Request, user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    row = models.CourseModule(title=payload.title, curriculum_board=payload.board,
+                              academic_level=payload.level, grade_level=payload.grade)
+    db.add(row)
+    db.flush()
+    audit(db, user, "course_created", "course", row.id, row.title, request)
+    db.commit()
+    return {"message": "Course created", "id": row.id}
+
+
+@app.delete("/api/super-admin/courses/{course_id}")
+def delete_course(course_id: int, request: Request, user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    row = db.query(models.CourseModule).filter(models.CourseModule.id == course_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Course not found")
+    title = row.title
+    db.delete(row)
+    audit(db, user, "course_deleted", "course", course_id, title, request)
+    db.commit()
+    return {"message": "Course deleted"}
+
+
+@app.get("/api/super-admin/operations")
+def operations_data(user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    sessions = db.query(models.LessonSession).order_by(desc(models.LessonSession.date_time)).limit(100).all()
+    enquiries = db.query(models.TutoringEnquiry).order_by(desc(models.TutoringEnquiry.created_at)).limit(100).all()
+    resources = db.query(models.Resource).order_by(desc(models.Resource.created_at)).limit(100).all()
+    assessments = db.query(models.LearnerAssessment).order_by(desc(models.LearnerAssessment.date_recorded)).limit(100).all()
+    applications = db.query(models.TutorApplication).order_by(desc(models.TutorApplication.created_at)).limit(100).all()
+    return {
+        "sessions": [{"id": s.id, "subject": s.subject, "tutor_email": s.tutor_email,
+                      "student_email": s.student_email,
+                      "date_time": s.date_time.isoformat() if s.date_time else None,
+                      "status": s.status} for s in sessions],
+        "enquiries": [{"id": e.id, "name": e.parent_name, "email": e.email,
+                       "subject": e.subject, "status": e.status,
+                       "created_at": e.created_at.isoformat() if e.created_at else None} for e in enquiries],
+        "resources": [{"id": r.id, "title": r.title, "type": r.file_type, "url": r.file_url} for r in resources],
+        "assessments": [{"id": a.id, "learner": a.learner_email, "subject": a.subject,
+                         "term": a.term, "mark": a.mark_percentage, "level": a.level} for a in assessments],
+        "tutor_applications": [{"id": a.id, "name": a.full_name, "email": a.email,
+                                "qualification": a.highest_qualification, "subjects": a.subjects_to_teach,
+                                "status": a.status, "created_at": a.created_at.isoformat() if a.created_at else None}
+                               for a in applications]
+    }
+
+
+@app.post("/api/super-admin/sessions")
+def create_session(payload: SessionCreate, request: Request, user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    tutor = db.query(models.User).filter(models.User.email == payload.tutor_id.lower(), models.User.role == "tutor").first()
+    if not tutor:
+        raise HTTPException(status_code=404, detail="Tutor not found.")
+    try:
+        when = datetime.strptime(f"{payload.date} {payload.time}", "%Y-%m-%d %H:%M")
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Date/time format invalid.")
+    row = models.LessonSession(subject=payload.title, tutor_email=tutor.email,
+                               student_email=payload.student_email, date_time=when,
+                               meeting_link=payload.meeting_link, status="Upcoming")
+    db.add(row)
+    db.flush()
+    audit(db, user, "lesson_session_created", "lesson_session", row.id, payload.title, request)
+    db.commit()
+    return {"message": "Session scheduled", "id": row.id}
+
+
+@app.post("/api/super-admin/resources")
+def create_resource(payload: ResourceCreate, request: Request, user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    row = models.Resource(title=payload.title, file_url=payload.file_url, file_type=payload.type,
+                          subject=payload.subject, academic_level=payload.academic_level, grade=payload.grade)
+    db.add(row)
+    db.flush()
+    audit(db, user, "resource_created", "resource", row.id, row.title, request)
+    db.commit()
+    return {"message": "Resource created", "id": row.id}
+
+
+@app.patch("/api/super-admin/tutors/{tutor_id}/verification")
+def verify_tutor(tutor_id: int, payload: TutorVerification, request: Request,
+                 user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    tutor = db.query(models.User).filter(models.User.id == tutor_id, models.User.role == "tutor").first()
+    if not tutor:
+        raise HTTPException(status_code=404, detail="Tutor not found")
+    tutor.sace_verified = payload.sace_verified
+    tutor.saps_cleared = payload.saps_cleared
+    audit(db, user, "tutor_verification_updated", "user", tutor.id,
+          f"SACE={payload.sace_verified}; SAPS={payload.saps_cleared}", request)
+    db.commit()
+    return {"message": "Verification updated", "user": user_dict(tutor)}
+
+
+@app.patch("/api/super-admin/enquiries/{enquiry_id}")
+def update_enquiry(enquiry_id: int, payload: EnquiryUpdate, request: Request,
+                   user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    if payload.status not in {"Open", "In Progress", "Replied", "Closed"}:
+        raise HTTPException(status_code=422, detail="Invalid status.")
+    row = db.query(models.TutoringEnquiry).filter(models.TutoringEnquiry.id == enquiry_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Enquiry not found.")
+    row.status = payload.status
+    audit(db, user, "enquiry_status_changed", "enquiry", row.id, payload.status, request)
+    db.commit()
+    return {"message": "Enquiry updated"}
+
+
+@app.get("/api/super-admin/finance")
+def finance_data(user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    invoices = db.query(models.Invoice).order_by(desc(models.Invoice.id)).limit(200).all()
+    transactions = db.query(models.Transaction).order_by(desc(models.Transaction.created_at)).limit(200).all()
+    return {
+        "summary": {
+            "paid": float(db.query(func.coalesce(func.sum(models.Invoice.amount), 0)).filter(models.Invoice.status == "Paid").scalar() or 0),
+            "unpaid": float(db.query(func.coalesce(func.sum(models.Invoice.amount), 0)).filter(models.Invoice.status != "Paid").scalar() or 0),
+            "invoice_count": db.query(models.Invoice).count(),
+            "transaction_count": db.query(models.Transaction).count(),
+        },
+        "invoices": [{"id": i.id, "number": i.invoice_number, "family": i.family_name,
+                      "amount": i.amount, "status": i.status,
+                      "due_date": i.due_date.isoformat() if i.due_date else None,
+                      "description": i.description} for i in invoices],
+        "transactions": [{"id": t.id, "user_email": t.user_email, "amount": t.amount,
+                           "type": t.type, "status": t.status,
+                           "created_at": t.created_at.isoformat() if t.created_at else None} for t in transactions],
+    }
+
+
+@app.post("/api/super-admin/invoices")
+def create_invoice(payload: InvoiceCreate, request: Request, user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    invoice_no = f"EDN-{datetime.utcnow():%Y%m%d}-{secrets.token_hex(3).upper()}"
+    row = models.Invoice(invoice_number=invoice_no, family_name=payload.family,
+                         amount=payload.amount, description=payload.desc,
+                         status="Due", due_date=datetime.utcnow() + timedelta(days=30))
+    db.add(row)
+    db.flush()
+    audit(db, user, "invoice_created", "invoice", row.id, invoice_no, request)
+    db.commit()
+    return {"message": "Invoice created", "invoice_number": invoice_no, "id": row.id}
+
+
+@app.post("/api/super-admin/invoices/{invoice_id}/record-manual-payment")
+def record_manual_payment(invoice_id: int, payload: InvoiceManualPayment, request: Request,
+                          user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    row = db.query(models.Invoice).filter(models.Invoice.id == invoice_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Invoice not found.")
+    if row.status == "Paid":
+        raise HTTPException(status_code=409, detail="Invoice is already paid.")
+    row.status = "Paid"
+    db.add(models.Transaction(user_email=row.family_name, amount=row.amount,
+                              type="manual_invoice_payment", status="cleared"))
+    audit(db, user, "manual_payment_recorded", "invoice", row.id,
+          f"Ref: {payload.reference}; reason: {payload.reason}", request)
+    db.commit()
+    return {"message": "Manual payment recorded."}
+
+
+@app.get("/api/super-admin/ai")
+def get_ai_config(user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    config = db.query(models.AcadAIConfig).first()
+    if not config:
+        config = models.AcadAIConfig()
+        db.add(config)
+        db.commit()
+        db.refresh(config)
+    return {"system_prompt": config.system_prompt, "updated_by": config.updated_by,
+            "updated_at": config.updated_at.isoformat() if config.updated_at else None}
+
+
+@app.put("/api/super-admin/ai/prompt")
+def update_ai_prompt(payload: PromptUpdate, request: Request,
+                     user: models.User = SuperAdmin, db: Session = Depends(get_db)):
+    config = db.query(models.AcadAIConfig).first()
+    if not config:
+        config = models.AcadAIConfig()
+        db.add(config)
+    config.system_prompt = payload.system_prompt
+    config.updated_by = user.email
+    audit(db, user, "acadai_prompt_updated", "acadai_config", config.id,
+          "System prompt changed.", request)
+    db.commit()
+    return {"message": "AcadAI prompt saved"}
+
+
+@app.get("/api/super-admin/settings")
+def get_settings(user: models.User = SuperAdmin, db: Session = Depends(get_db)):
     settings = db.query(models.SystemSetting).first()
     if not settings:
         settings = models.SystemSetting()
         db.add(settings)
         db.commit()
+        db.refresh(settings)
+    return settings_dict(settings)
 
-    def get_level(user):
-        return getattr(user, 'academic_level', None) or "Secondary"
 
-    return {
-        "kpis": {
-            "collected_revenue": collected,
-            "outstanding_revenue": outstanding,
-            "total_learners": len(learners),
-            "active_tutors": len(tutors),
-            "pending_enquiries": len([e for e in enquiries if e.status == "Open"])
-        },
-        "invoices": [{"id": i.id, "family": i.family_name, "amount": i.amount, "status": i.status, "due": i.due_date.strftime("%Y-%m-%d") if i.due_date else "N/A", "desc": i.description} for i in invoices],
-        "users": {
-            "parents": [{"id": p.id, "name": f"{p.first_name} {p.last_name}", "email": p.email} for p in parents],
-            "learners": [{"id": l.id, "name": f"{l.first_name} {l.last_name}", "email": l.email, "grade": l.grade_level, "level": get_level(l)} for l in learners],
-            "tutors": [{"id": t.id, "name": f"{t.first_name} {t.last_name}", "email": t.email, "sace": t.sace_verified, "saps": t.saps_cleared, "rate": t.hourly_rate, "subjects": t.subjects} for t in tutors],
-            "staff": []
-        },
-        "sessions": [{"id": s.id, "title": s.subject, "tutor": s.tutor_email, "student": s.student_email, "time": s.date_time.strftime("%H:%M SAST") if s.date_time else "N/A", "status": s.status} for s in sessions],
-        "courses": [{"id": c.id, "title": c.title, "board": c.curriculum_board, "grade": c.grade_level, "level": c.academic_level, "enrolled": c.enrollment_count, "syllabus": c.syllabus_covered, "published": c.is_published} for c in courses],
-        "assessments": [{"id": a.id, "learner": a.learner_email, "subject": a.subject, "term": a.term, "mark": a.mark_percentage, "level": a.level} for a in assessments],
-        "resources": [{"id": r.id, "title": r.title, "type": r.file_type, "file_url": r.file_url} for r in resources],
-        "enquiries": [{"id": e.id, "name": e.parent_name, "email": e.email, "subject": e.subject, "message": e.message, "status": e.status} for e in enquiries],
-        "settings": {
-            "active_term": settings.active_term,
-            "commission_split": 80,
-            "popia_consent_required": True,
-            "maintenance_mode": False,
-            "allow_registrations": True
-        },
-        "traffic": {
-            "online_now": random.randint(3, 15),
-            "daily_visits": random.randint(150, 400),
-            "top_page": "/courses/matric-maths",
-            "active_users": [],
-            "recent_visitors": []
-        },
-        "ai_logs": {
-            "tokens_used": 14500,
-            "cost_zar": 42.50,
-            "system_prompt": "You are EduNova AcadAI...",
-            "flagged_chats": []
-        },
-        "research_desk": [],
-        "payouts": [],
-        "audit_logs": [
-            {"timestamp": "2026-12-12 14:30", "actor": current_user.email, "action": "Logged in"},
-            {"timestamp": "2026-12-12 14:35", "actor": "system", "action": "Dashboard data fetched"}
-        ]
-    }
-
-# --- USER MANAGEMENT ---
-
-@app.post("/api/admin/users")
-def create_user(user: UserCreate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403, detail="Admin access only")
-        
-    if db.query(models.User).filter(models.User.email == user.email).first():
-        raise HTTPException(status_code=400, detail="Email already exists")
-        
-    hashed_pw = pwd_context.hash(user.password)
-    
-    new_user = models.User(
-        email=user.email,
-        first_name=user.first_name,
-        last_name=user.last_name,
-        role=user.role,
-        hashed_password=hashed_pw,
-        grade_level=user.grade,
-        academic_level=user.faculty
-    )
-    db.add(new_user)
-    db.commit()
-    return {"message": "User created successfully"}
-
-@app.delete("/api/admin/users/{email}")
-def delete_user(email: str, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-    user = db.query(models.User).filter(models.User.email == email).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    db.delete(user)
-    db.commit()
-    return {"message": "User deleted"}
-
-@app.post("/api/admin/link-family")
-def link_family(req: LinkFamilyRequest, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-    parent = db.query(models.User).filter(models.User.email == req.parent_email, models.User.role == "parent").first()
-    learner = db.query(models.User).filter(models.User.email == req.learner_email, models.User.role.in_(["learner", "student"])).first()
-    
-    if not parent or not learner:
-        raise HTTPException(status_code=404, detail="Parent or Learner not found")
-        
-    existing = db.query(models.ParentChildLink).filter(
-        models.ParentChildLink.parent_id == parent.id,
-        models.ParentChildLink.learner_id == learner.id
-    ).first()
-    
-    if existing:
-        raise HTTPException(status_code=400, detail="Already linked")
-        
-    db.add(models.ParentChildLink(parent_id=parent.id, learner_id=learner.id))
-    db.commit()
-    return {"message": "Linked successfully"}
-
-# --- COURSES & CURRICULUM ---
-
-@app.post("/api/admin/courses")
-def create_course(course: CourseCreate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-        
-    new_course = models.CourseModule(
-        title=course.title,
-        curriculum_board=course.board,
-        academic_level=course.level,
-        grade_level=course.grade
-    )
-    db.add(new_course)
-    db.commit()
-    return {"message": "Course created successfully"}
-
-@app.delete("/api/admin/courses/{id}")
-def delete_course(id: int, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-    course = db.query(models.CourseModule).filter(models.CourseModule.id == id).first()
-    if not course:
-        raise HTTPException(status_code=404, detail="Course not found")
-    db.delete(course)
-    db.commit()
-    return {"message": "Course deleted"}
-
-# --- SESSIONS ---
-
-@app.post("/api/admin/sessions")
-def create_session(session: SessionCreate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-        
-    try:
-        dt = datetime.strptime(f"{session.date} {session.time}", "%Y-%m-%d %H:%M")
-    except:
-        dt = datetime.utcnow()
-        
-    new_session = models.LessonSession(
-        subject=session.title,
-        tutor_email=session.tutor_id,
-        date_time=dt,
-        meeting_link=session.meeting_link,
-        status="Upcoming"
-    )
-    db.add(new_session)
-    db.commit()
-    return {"message": "Session scheduled successfully"}
-
-# --- RESOURCES ---
-
-@app.post("/api/admin/resources")
-def create_resource(resource: ResourceCreate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-        
-    new_res = models.Resource(
-        title=resource.title,
-        file_url=resource.file_url,
-        file_type=resource.type
-    )
-    db.add(new_res)
-    db.commit()
-    return {"message": "Resource published"}
-
-@app.delete("/api/admin/resources/{id}")
-def delete_resource(id: int, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-    res = db.query(models.Resource).filter(models.Resource.id == id).first()
-    if res:
-        db.delete(res)
-        db.commit()
-    return {"message": "Resource deleted"}
-
-# --- FINANCE & INVOICES ---
-
-@app.post("/api/admin/invoices")
-def create_invoice(inv: InvoiceCreate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-        
-    inv_num = f"INV-{random.randint(10000, 99999)}"
-    new_inv = models.Invoice(
-        invoice_number=inv_num,
-        family_name=inv.family,
-        amount=inv.amount,
-        description=inv.desc,
-        status="Due",
-        due_date=datetime.utcnow() + timedelta(days=30)
-    )
-    db.add(new_inv)
-    db.commit()
-    return {"message": "Invoice generated"}
-
-@app.post("/api/admin/invoices/{id}/mark-paid")
-def mark_invoice_paid(id: int, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-    inv = db.query(models.Invoice).filter(models.Invoice.id == id).first()
-    if inv:
-        inv.status = "Paid"
-        db.commit()
-    return {"message": "Invoice marked as paid"}
-
-# --- TUTOR VETTING ---
-
-@app.patch("/api/admin/tutors/{id}/approve")
-def approve_tutor(id: int, req: ApproveTutorRequest, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-    tutor = db.query(models.User).filter(models.User.id == id, models.User.role == "tutor").first()
-    if tutor:
-        tutor.sace_verified = req.verified
-        tutor.saps_cleared = req.verified
-        db.commit()
-    return {"message": "Tutor status updated"}
-
-# --- ENQUIRIES ---
-
-@app.patch("/api/admin/enquiries/{id}/resolve")
-def resolve_enquiry(id: int, req: ResolveEnquiryRequest, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-    enq = db.query(models.TutoringEnquiry).filter(models.TutoringEnquiry.id == id).first()
-    if enq:
-        enq.status = req.status
-        db.commit()
-    return {"message": "Enquiry resolved"}
-
-# --- ACADAI PROMPTS ---
-
-@app.put("/api/admin/acadai/prompt")
-def update_acadai_prompt(req: AcadAIPromptRequest, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-    # In production, save this to a settings table
-    return {"message": "AcadAI prompt updated"}
-
-# --- SYSTEM SETTINGS ---
-
-@app.put("/api/admin/settings")
-def update_settings(req: SettingsUpdateRequest, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403)
-    
+@app.put("/api/super-admin/settings")
+def update_settings(payload: SettingsUpdate, request: Request,
+                    user: models.User = SuperAdmin, db: Session = Depends(get_db)):
     settings = db.query(models.SystemSetting).first()
-    if settings:
-        settings.active_term = req.active_term
-        db.commit()
-    return {"message": "Settings saved successfully"}
+    if not settings:
+        settings = models.SystemSetting()
+        db.add(settings)
+    settings.active_term = payload.active_term
+    settings.commission_split = payload.commission_split
+    settings.popia_consent_required = payload.popia_consent_required
+    settings.maintenance_mode = payload.maintenance_mode
+    settings.allow_registrations = payload.allow_registrations
+    audit(db, user, "platform_settings_updated", "system_settings", settings.id, "Settings updated", request)
+    db.commit()
+    return {"message": "Settings saved", "settings": settings_dict(settings)}
+
+
+@app.get("/api/super-admin/audit-logs")
+def get_audit_logs(page: int = 1, page_size: int = 50, user: models.User = SuperAdmin,
+                   db: Session = Depends(get_db)):
+    page = max(1, page)
+    page_size = min(max(1, page_size), 200)
+    query = db.query(models.AuditLog)
+    total = query.count()
+    rows = query.order_by(desc(models.AuditLog.created_at)).offset((page - 1) * page_size).limit(page_size).all()
+    return {"items": [audit_dict(x) for x in rows], "total": total, "page": page, "page_size": page_size}
