@@ -27,7 +27,7 @@ models.Base.metadata.create_all(bind=engine)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
 
-app = FastAPI(title="Think EduNova Academy — Super Admin API", version="2.0.0")
+app = FastAPI(title="Think EduNova Academy — Super Admin & Portal API", version="2.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -97,6 +97,8 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=6, max_length=128)
     grade: Optional[str] = None
     faculty: Optional[str] = None
+    qualification: Optional[str] = None
+    nqf_level: Optional[str] = None
 
 class UserStatusUpdate(BaseModel):
     is_active: bool
@@ -163,13 +165,15 @@ class LearnerProfileUpdate(BaseModel):
     fal_language: Optional[str] = None
     selected_subjects: Optional[str] = None
     weak_modules: Optional[str] = None
+    faculty: Optional[str] = None
+    qualification: Optional[str] = None
+    nqf_level: Optional[str] = None
 
-# ---------- Health ----------
+# ---------- Health & Auth ----------
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "edunova-api", "environment": APP_ENV}
 
-# ---------- Auth ----------
 @app.post("/api/login")
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
     user = db.query(models.User).filter(func.lower(models.User.email) == payload.email.lower()).first()
@@ -220,10 +224,87 @@ def user_dict(u):
     return {"id": u.id, "email": u.email, "first_name": u.first_name, "last_name": u.last_name,
             "role": u.role, "is_active": u.is_active, "status": u.status,
             "academic_level": u.academic_level, "grade_level": u.grade_level,
+            "qualification": getattr(u, "qualification", None),
+            "nqf_level": getattr(u, "nqf_level", None),
             "subjects": u.subjects, "hourly_rate": u.hourly_rate,
             "sace_verified": u.sace_verified, "saps_cleared": u.saps_cleared}
 
+# ---------- Learner Dashboard & Profile ----------
+@app.get("/api/learner/dashboard")
+def get_learner_dashboard(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.role not in ["learner", "student"]:
+        raise HTTPException(status_code=403, detail="Learner access only")
+    
+    if not getattr(user, "student_number", None):
+        user.student_number = f"EDN-{datetime.utcnow().year}-{secrets.token_hex(3).upper()}"
+        db.commit()
+        db.refresh(user)
+
+    upcoming = db.query(models.LessonSession).filter(
+        models.LessonSession.student_email == user.email,
+        models.LessonSession.date_time >= datetime.utcnow()
+    ).order_by(models.LessonSession.date_time.asc()).first()
+
+    return {
+        "learner_name": f"{user.first_name} {user.last_name}",
+        "grade": user.grade_level or "N/A",
+        "attendance_streak": 0,
+        "reward_points": 0,
+        "link_code": user.student_number or getattr(user, "link_code", None),
+        "homework_due": [],
+        "today_class": {
+            "subject": upcoming.subject if upcoming else "No Class",
+            "time": upcoming.date_time.strftime("%H:%M") if upcoming else "N/A",
+            "tutor": upcoming.tutor_email if upcoming else "N/A"
+        }
+    }
+
+@app.get("/api/learner/profile")
+def get_learner_profile(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.role not in ["learner", "student"]:
+        raise HTTPException(status_code=403, detail="Learner access only")
+    if not getattr(user, "student_number", None):
+        user.student_number = f"EDN-{datetime.utcnow().year}-{secrets.token_hex(3).upper()}"
+        db.commit()
+        db.refresh(user)
+    return {
+        "id": user.id, "email": user.email, "first_name": user.first_name,
+        "last_name": user.last_name, "student_number": user.student_number,
+        "id_number": getattr(user, "id_number", None),
+        "address": getattr(user, "address", None),
+        "school": getattr(user, "school", None),
+        "location": getattr(user, "location", None),
+        "curriculum": getattr(user, "curriculum", "CAPS"),
+        "grade": user.grade_level,
+        "home_language": getattr(user, "home_language", "isiZulu"),
+        "fal_language": getattr(user, "fal_language", "English"),
+        "selected_subjects": getattr(user, "selected_subjects", ""),
+        "weak_modules": getattr(user, "weak_modules", ""),
+        "faculty": getattr(user, "faculty", None),
+        "qualification": getattr(user, "qualification", None),
+        "nqf_level": getattr(user, "nqf_level", None),
+    }
+
+@app.patch("/api/learner/profile")
+def update_learner_profile(payload: LearnerProfileUpdate, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.role not in ["learner", "student"]:
+        raise HTTPException(status_code=403, detail="Learner access only")
+    for field in [
+        "first_name", "last_name", "id_number", "address", "school",
+        "location", "curriculum", "home_language", "fal_language",
+        "selected_subjects", "weak_modules", "faculty", "qualification", "nqf_level"
+    ]:
+        val = getattr(payload, field)
+        if val is not None and hasattr(user, field):
+            setattr(user, field, val)
+    if payload.grade is not None:
+        user.grade_level = payload.grade
+    if not getattr(user, "student_number", None):
+        user.student_number = f"EDN-{datetime.utcnow().year}-{secrets.token_hex(3).upper()}"
+    db.commit()
+    return {"message": "Profile saved", "student_number": user.student_number}
 # ---------- Super Admin Overview ----------
+
 @app.get("/api/super-admin/overview")
 def super_admin_overview(user: models.User = Depends(require_roles("super_admin", "admin")), db: Session = Depends(get_db)):
     total_users = db.query(models.User).count()
@@ -268,6 +349,7 @@ def super_admin_overview(user: models.User = Depends(require_roles("super_admin"
     }
 
 # ---------- Users ----------
+
 @app.get("/api/super-admin/users")
 def list_users(q: Optional[str] = None, role: Optional[str] = None, page: int = 1,
                page_size: int = 25, user: models.User = Depends(require_roles("super_admin", "admin")),
@@ -293,12 +375,23 @@ def create_user(payload: UserCreate, request: Request,
     email = payload.email.lower()
     if db.query(models.User).filter(func.lower(models.User.email) == email).first():
         raise HTTPException(status_code=409, detail="Email already exists.")
-    new_user = models.User(
-        email=email, first_name=payload.first_name.strip(), last_name=payload.last_name.strip(),
-        role=payload.role, hashed_password=pwd_context.hash(payload.password),
-        grade_level=payload.grade, academic_level=payload.faculty,
-        student_number=f"EDN-{datetime.utcnow().year}-{secrets.token_hex(3).upper()}" if payload.role in ("learner", "student") else None
-    )
+        
+    user_kwargs = {
+        "email": email,
+        "first_name": payload.first_name.strip(),
+        "last_name": payload.last_name.strip(),
+        "role": payload.role,
+        "hashed_password": pwd_context.hash(payload.password),
+        "grade_level": payload.grade,
+        "academic_level": payload.faculty,
+        "student_number": f"EDN-{datetime.utcnow().year}-{secrets.token_hex(3).upper()}" if payload.role in ("learner", "student") else None
+    }
+    if hasattr(models.User, "qualification"):
+        user_kwargs["qualification"] = payload.qualification
+    if hasattr(models.User, "nqf_level"):
+        user_kwargs["nqf_level"] = payload.nqf_level
+        
+    new_user = models.User(**user_kwargs)
     db.add(new_user)
     db.flush()
     audit(db, user, "user_created", "user", new_user.id, f"Created {payload.role}", request)
@@ -333,46 +426,8 @@ def link_family(payload: LinkFamilyRequest, request: Request,
     db.commit()
     return {"message": "Linked successfully"}
 
-# ---------- Learner Profile ----------
-@app.get("/api/learner/profile")
-def get_learner_profile(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if user.role not in ["learner", "student"]:
-        raise HTTPException(status_code=403, detail="Learner access only")
-    if not getattr(user, "student_number", None):
-        user.student_number = f"EDN-{datetime.utcnow().year}-{secrets.token_hex(3).upper()}"
-        db.commit()
-        db.refresh(user)
-    return {
-        "id": user.id, "email": user.email, "first_name": user.first_name,
-        "last_name": user.last_name, "student_number": user.student_number,
-        "id_number": getattr(user, "id_number", None),
-        "address": getattr(user, "address", None),
-        "school": getattr(user, "school", None),
-        "location": getattr(user, "location", None),
-        "curriculum": getattr(user, "curriculum", "CAPS"),
-        "grade": user.grade_level,
-        "home_language": getattr(user, "home_language", "isiZulu"),
-        "fal_language": getattr(user, "fal_language", "English"),
-        "selected_subjects": getattr(user, "selected_subjects", ""),
-        "weak_modules": getattr(user, "weak_modules", ""),
-    }
-
-@app.patch("/api/learner/profile")
-def update_learner_profile(payload: LearnerProfileUpdate, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if user.role not in ["learner", "student"]:
-        raise HTTPException(status_code=403, detail="Learner access only")
-    for field in ["first_name", "last_name", "id_number", "address", "school", "location", "curriculum", "home_language", "fal_language", "selected_subjects", "weak_modules"]:
-        val = getattr(payload, field)
-        if val is not None:
-            setattr(user, field, val)
-    if payload.grade is not None:
-        user.grade_level = payload.grade
-    if not getattr(user, "student_number", None):
-        user.student_number = f"EDN-{datetime.utcnow().year}-{secrets.token_hex(3).upper()}"
-    db.commit()
-    return {"message": "Profile saved", "student_number": user.student_number}
-
 # ---------- Courses ----------
+
 @app.get("/api/super-admin/courses")
 def list_courses(user: models.User = Depends(require_roles("super_admin", "admin")), db: Session = Depends(get_db)):
     rows = db.query(models.CourseModule).order_by(models.CourseModule.id.desc()).all()
@@ -404,6 +459,7 @@ def delete_course(course_id: int, request: Request,
     return {"message": "Course deleted"}
 
 # ---------- Operations ----------
+
 @app.get("/api/super-admin/operations")
 def operations_data(user: models.User = Depends(require_roles("super_admin", "admin")), db: Session = Depends(get_db)):
     sessions = db.query(models.LessonSession).order_by(desc(models.LessonSession.date_time)).limit(100).all()
@@ -494,6 +550,7 @@ def update_enquiry(enquiry_id: int, payload: EnquiryUpdate, request: Request,
     return {"message": "Enquiry updated"}
 
 # ---------- Finance ----------
+
 @app.get("/api/super-admin/finance")
 def finance_data(user: models.User = Depends(require_roles("super_admin", "admin")), db: Session = Depends(get_db)):
     invoices = db.query(models.Invoice).order_by(desc(models.Invoice.id)).limit(200).all()
@@ -539,6 +596,7 @@ def mark_invoice_paid(invoice_id: int, request: Request,
     return {"message": "Invoice marked as Paid"}
 
 # ---------- AcadAI ----------
+
 @app.get("/api/super-admin/ai")
 def get_ai_config(user: models.User = Depends(require_roles("super_admin", "admin")), db: Session = Depends(get_db)):
     config = db.query(models.AcadAIConfig).first()
@@ -564,6 +622,7 @@ def update_ai_prompt(payload: PromptUpdate, request: Request,
     return {"message": "AcadAI prompt saved"}
 
 # ---------- Settings ----------
+
 @app.get("/api/super-admin/settings")
 def get_settings(user: models.User = Depends(require_roles("super_admin", "admin")), db: Session = Depends(get_db)):
     settings = db.query(models.SystemSetting).first()
@@ -591,6 +650,7 @@ def update_settings(payload: SettingsUpdate, request: Request,
     return {"message": "Settings saved", "settings": settings_dict(settings)}
 
 # ---------- Audit ----------
+
 @app.get("/api/super-admin/audit-logs")
 def get_audit_logs(page: int = 1, page_size: int = 50,
                    user: models.User = Depends(require_roles("super_admin", "admin")),
@@ -603,6 +663,7 @@ def get_audit_logs(page: int = 1, page_size: int = 50,
     return {"items": [audit_dict(x) for x in rows], "total": total, "page": page, "page_size": page_size}
 
 # ---------- Legacy Admin Dashboard (for /portal/admin) ----------
+
 @app.get("/api/admin/dashboard-data")
 def legacy_dashboard(user: models.User = Depends(require_roles("super_admin", "admin")), db: Session = Depends(get_db)):
     overview = super_admin_overview(user=user, db=db)

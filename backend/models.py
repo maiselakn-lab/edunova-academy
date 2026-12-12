@@ -26,14 +26,35 @@ class User(Base):
     link_code = Column(String, unique=True, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     status = Column(String, default="active", nullable=False)
-    academic_level = Column(String, nullable=True)
+    
+    # Academic Level & Context
+    academic_level = Column(String, nullable=True) 
+    
+    # Learner & Student Specific Profile Fields
+    student_number = Column(String, unique=True, nullable=True)
+    grade_level = Column(String, nullable=True)
+    id_number = Column(String, nullable=True)
+    address = Column(String, nullable=True)
+    school = Column(String, nullable=True)
+    location = Column(String, nullable=True)
+    curriculum = Column(String, default="CAPS")
+    home_language = Column(String, default="isiZulu")
+    fal_language = Column(String, default="English")
+    selected_subjects = Column(Text, nullable=True)
+    weak_modules = Column(Text, nullable=True)
+    
+    # Tertiary / Student Specific Fields
+    faculty = Column(String, nullable=True)
+    qualification = Column(String, nullable=True)
+    nqf_level = Column(String, nullable=True)
+
+    # Tutor specific fields
     subjects = Column(String, nullable=True)
     hourly_rate = Column(Integer, nullable=True)
     sace_verified = Column(Boolean, default=False, nullable=False)
     saps_cleared = Column(Boolean, default=False, nullable=False)
-    grade_level = Column(String, nullable=True)
-    school = relationship("School")
-
+    
+    school_rel = relationship("School")
 
 class ParentChildLink(Base):
     __tablename__ = "parent_child_links"
@@ -42,7 +63,6 @@ class ParentChildLink(Base):
     learner_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     parent = relationship("User", foreign_keys=[parent_id])
     learner = relationship("User", foreign_keys=[learner_id])
-
 
 class TutorApplication(Base):
     __tablename__ = "tutor_applications"
@@ -59,7 +79,6 @@ class TutorApplication(Base):
     status = Column(String, default="pending", index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
-
 class CourseModule(Base):
     __tablename__ = "course_modules"
     id = Column(Integer, primary_key=True, index=True)
@@ -71,7 +90,6 @@ class CourseModule(Base):
     syllabus_covered = Column(Integer, default=0)
     is_published = Column(Boolean, default=False)
 
-
 class LearnerAssessment(Base):
     __tablename__ = "learner_assessments"
     id = Column(Integer, primary_key=True, index=True)
@@ -82,7 +100,6 @@ class LearnerAssessment(Base):
     level = Column(String)
     date_recorded = Column(DateTime, default=datetime.utcnow)
 
-
 class Invoice(Base):
     __tablename__ = "invoices"
     id = Column(Integer, primary_key=True, index=True)
@@ -92,7 +109,6 @@ class Invoice(Base):
     status = Column(String, default="Due", index=True)
     due_date = Column(DateTime)
     description = Column(String)
-
 
 class LessonSession(Base):
     __tablename__ = "lesson_sessions"
@@ -105,7 +121,6 @@ class LessonSession(Base):
     status = Column(String, default="Upcoming", index=True)
     meeting_link = Column(String, nullable=True)
 
-
 class Transaction(Base):
     __tablename__ = "transactions"
     id = Column(Integer, primary_key=True, index=True)
@@ -114,7 +129,6 @@ class Transaction(Base):
     type = Column(String)
     status = Column(String, default="cleared", index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
-
 
 class Resource(Base):
     __tablename__ = "resources"
@@ -127,7 +141,6 @@ class Resource(Base):
     file_type = Column(String, default="PDF")
     created_at = Column(DateTime, default=datetime.utcnow)
 
-
 class TutoringEnquiry(Base):
     __tablename__ = "tutoring_enquiries"
     id = Column(Integer, primary_key=True, index=True)
@@ -137,7 +150,6 @@ class TutoringEnquiry(Base):
     message = Column(Text)
     status = Column(String, default="Open", index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
-
 
 class SystemSetting(Base):
     __tablename__ = "system_settings"
@@ -153,7 +165,6 @@ class SystemSetting(Base):
     maintenance_mode = Column(Boolean, default=False)
     allow_registrations = Column(Boolean, default=True)
 
-
 class AuditLog(Base):
     __tablename__ = "audit_logs"
     id = Column(Integer, primary_key=True, index=True)
@@ -167,13 +178,11 @@ class AuditLog(Base):
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     actor = relationship("User")
 
-
 class AcadAIConfig(Base):
     __tablename__ = "acadai_configs"
     id = Column(Integer, primary_key=True, index=True)
     system_prompt = Column(Text, nullable=False, default="You are Think EduNova AcadAI, a helpful educational assistant.")
     updated_by = Column(String)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
 
 Index("ix_audit_actor_created", AuditLog.actor_user_id, AuditLog.created_at)
