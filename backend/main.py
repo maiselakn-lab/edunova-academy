@@ -3,7 +3,6 @@ import secrets
 from datetime import datetime, timedelta
 from typing import Optional
 
-from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, status, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer
@@ -16,21 +15,14 @@ from sqlalchemy import func, desc
 import models
 from database import engine, SessionLocal
 
-load_dotenv()
-models.Base.metadata.create_all(bind=engine)
-
-APP_ENV = os.getenv("APP_ENV", "production")
-SECRET_KEY = os.getenv("SECRET_KEY", "change-this-to-a-long-random-secret-on-render")
-if APP_ENV == "production" and not os.getenv("SECRET_KEY"):
-    raise RuntimeError("SECRET_KEY must be set in the Render environment variables.")
-
+# --- HARDCODED CONFIGURATION (NO ENV VARS REQUIRED) ---
+APP_ENV = "production"
+SECRET_KEY = "edunova-prod-secret-2026-Xk9mP4vQ8rT2wY6nB3jL5sA7cD1fG0hZ"
 ALGORITHM = "HS256"
-ACCESS_TOKEN_MINUTES = int(os.getenv("ACCESS_TOKEN_MINUTES", "480"))
+ACCESS_TOKEN_MINUTES = 60 * 24 * 7
+FRONTEND_ORIGINS = ["https://edunova-academy-rho.vercel.app", "http://localhost:3000"]
 
-# --- CORS FOR RENDER PRODUCTION ---
-# Reads FRONTEND_ORIGINS from Render env, defaults to your Vercel URL
-_default_origins = "https://edunova-academy-rho.vercel.app"
-FRONTEND_ORIGINS = [x.strip() for x in os.getenv("FRONTEND_ORIGINS", _default_origins).split(",") if x.strip()]
+models.Base.metadata.create_all(bind=engine)
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
@@ -422,7 +414,6 @@ def operations_data(user: models.User = Depends(require_roles("super_admin", "ad
     assessments = db.query(models.LearnerAssessment).order_by(desc(models.LearnerAssessment.date_recorded)).limit(100).all()
     applications = db.query(models.TutorApplication).order_by(desc(models.TutorApplication.created_at)).limit(100).all()
 
-    # Safe resources query - handles missing academic_level gracefully
     try:
         resources = db.query(models.Resource).order_by(desc(models.Resource.created_at)).limit(100).all()
         resources_data = [{"id": r.id, "title": r.title, "type": r.file_type, "url": r.file_url} for r in resources]
@@ -476,7 +467,6 @@ def create_resource(payload: ResourceCreate, request: Request,
         title=payload.title, file_url=payload.file_url, file_type=payload.type,
         subject=payload.subject, grade=payload.grade,
     )
-    # Only set academic_level if the column exists
     if hasattr(models.Resource, "academic_level"):
         row.academic_level = payload.academic_level
     db.add(row)
