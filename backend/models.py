@@ -3,6 +3,7 @@ from sqlalchemy.orm import relationship
 from datetime import datetime
 from database import Base
 
+# --- CORE TENANT (The School) ---
 class School(Base):
     __tablename__ = "schools"
     id = Column(Integer, primary_key=True, index=True)
@@ -10,6 +11,7 @@ class School(Base):
     address = Column(String, nullable=True)
     is_active = Column(Boolean, default=True)
 
+# --- USERS ---
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
@@ -23,17 +25,21 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     status = Column(String, default="active")
     
-    # Tutor specific fields (From Screenshot 4 & 8)
+    # Academic Level: Primary, Secondary, TVET, University
+    academic_level = Column(String, nullable=True) 
+    
+    # Tutor specific fields
     subjects = Column(String, nullable=True)
     hourly_rate = Column(Integer, nullable=True)
     sace_verified = Column(Boolean, default=False)
     saps_cleared = Column(Boolean, default=False)
     
-    # Learner specific fields (From Screenshot 6 & 7)
-    grade_level = Column(String, nullable=True)
+    # Learner specific fields
+    grade_level = Column(String, nullable=True) # e.g., Grade 4, N4, 1st Year
     
     school = relationship("School")
 
+# --- PARENT-CHILD LINK ---
 class ParentChildLink(Base):
     __tablename__ = "parent_child_links"
     id = Column(Integer, primary_key=True, index=True)
@@ -61,10 +67,11 @@ class CourseModule(Base):
     __tablename__ = "course_modules"
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String)
-    curriculum_board = Column(String) # CAPS, IEB
-    grade_level = Column(String)
+    curriculum_board = Column(String) # CAPS, IEB, NATED, University Syllabus
+    academic_level = Column(String) # Primary, Secondary, TVET, University
+    grade_level = Column(String) # e.g., Grade 12, N4, 2nd Year
     enrollment_count = Column(Integer, default=0)
-    syllabus_covered = Column(Integer, default=0) # percentage
+    syllabus_covered = Column(Integer, default=0)
     is_published = Column(Boolean, default=False)
 
 class LearnerAssessment(Base):
@@ -74,7 +81,7 @@ class LearnerAssessment(Base):
     subject = Column(String)
     term = Column(String)
     mark_percentage = Column(Integer)
-    level = Column(String) # Level 7 (Outstanding)
+    level = Column(String)
     date_recorded = Column(DateTime, default=datetime.utcnow)
 
 class Invoice(Base):
@@ -93,6 +100,7 @@ class LessonSession(Base):
     tutor_email = Column(String)
     student_email = Column(String)
     subject = Column(String)
+    academic_level = Column(String) # To group sessions
     date_time = Column(DateTime)
     status = Column(String, default="Upcoming") # Live, Upcoming, Completed
     meeting_link = Column(String, nullable=True)
@@ -111,6 +119,7 @@ class Resource(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String)
     subject = Column(String)
+    academic_level = Column(String)
     grade = Column(String)
     file_url = Column(String)
     file_type = Column(String, default="PDF")

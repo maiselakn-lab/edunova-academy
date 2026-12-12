@@ -42,29 +42,29 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
 def get_admin_dashboard_data(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     if current_user.role != "admin": raise HTTPException(status_code=403)
     
-    # Invoices
     invoices = db.query(models.Invoice).all()
     collected = sum([i.amount for i in invoices if i.status == "Paid"])
     outstanding = sum([i.amount for i in invoices if i.status != "Paid"])
     
-    # Users
     users = db.query(models.User).all()
     parents = [u for u in users if u.role == "parent"]
     learners = [u for u in users if u.role in ["learner", "student"]]
     tutors = [u for u in users if u.role == "tutor"]
     
-    # Sessions & Courses
     sessions = db.query(models.LessonSession).all()
     courses = db.query(models.CourseModule).all()
     assessments = db.query(models.LearnerAssessment).all()
     enquiries = db.query(models.TutoringEnquiry).all()
     
-    # Settings
     settings = db.query(models.SystemSetting).first()
     if not settings:
         settings = models.SystemSetting()
         db.add(settings)
         db.commit()
+
+    # Safe getter for academic_level to prevent crashes
+    def get_level(user):
+        return getattr(user, 'academic_level', None) or "Secondary"
 
     return {
         "kpis": {
@@ -77,7 +77,7 @@ def get_admin_dashboard_data(current_user: models.User = Depends(get_current_use
         "invoices": [{"id": i.id, "family": i.family_name, "amount": i.amount, "status": i.status, "due": i.due_date.strftime("%Y-%m-%d"), "desc": i.description} for i in invoices],
         "users": {
             "parents": [{"id": p.id, "name": f"{p.first_name} {p.last_name}", "email": p.email} for p in parents],
-            "learners": [{"id": l.id, "name": f"{l.first_name} {l.last_name}", "email": l.email, "grade": l.grade_level, "level": l.academic_level} for l in learners],
+            "learners": [{"id": l.id, "name": f"{l.first_name} {l.last_name}", "email": l.email, "grade": l.grade_level, "level": get_level(l)} for l in learners],
             "tutors": [{"id": t.id, "name": f"{t.first_name} {t.last_name}", "email": t.email, "sace": t.sace_verified, "saps": t.saps_cleared, "rate": t.hourly_rate, "subjects": t.subjects} for t in tutors]
         },
         "sessions": [{"id": s.id, "tutor": s.tutor_email, "student": s.student_email, "subject": s.subject, "time": s.date_time.strftime("%H:%M SAST"), "status": s.status, "level": s.academic_level} for s in sessions],
@@ -96,6 +96,7 @@ class CourseCreate(BaseModel):
 
 @app.post("/api/admin/courses")
 def create_course(course: CourseCreate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if current_user.role != "admin": raise HTTPException(status_code=403)
     new_course = models.CourseModule(
         title=course.title, curriculum_board=course.board, academic_level=course.level, grade_level=course.grade
     )
@@ -110,6 +111,7 @@ class InvoiceCreate(BaseModel):
 
 @app.post("/api/admin/invoices")
 def create_invoice(inv: InvoiceCreate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if current_user.role != "admin": raise HTTPException(status_code=403)
     inv_num = f"INV-{random.randint(100, 999)}"
     new_inv = models.Invoice(
         invoice_number=inv_num, family_name=inv.family, amount=inv.amount, description=inv.desc, due_date=datetime.utcnow()
