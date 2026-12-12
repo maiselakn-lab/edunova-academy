@@ -10,8 +10,23 @@ import {
   AlertCircle, ExternalLink, Lock, Unlock, Eye, Bot, FileSpreadsheet, Scale,
   Bell, Globe, Wifi, Award, DollarSign, Clock, ShieldAlert
 } from 'lucide-react';
+import { LucideIcon } from 'lucide-react';
 
 const API_BASE = 'https://edunova-academy-qkk5.onrender.com/api/admin';
+
+// TypeScript type to fix optional badge properties
+type NavItem = {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  badge?: number | string;
+  badgeColor?: string;
+};
+
+type NavGroup = {
+  title: string;
+  items: NavItem[];
+};
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -172,7 +187,8 @@ export default function AdminDashboard() {
     );
   }
 
-  const navGroups = [
+  // Properly typed nav groups with optional badges
+  const navGroups: NavGroup[] = [
     {
       title: "Overview",
       items: [
