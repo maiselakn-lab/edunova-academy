@@ -1,5 +1,6 @@
 import os
 import secrets
+import random 
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -353,6 +354,84 @@ def update_learner_profile(payload: LearnerProfileUpdate, user: models.User = De
         user.student_number = f"EDN-{datetime.utcnow().year}-{secrets.token_hex(3).upper()}"
     db.commit()
     return {"message": "Profile saved", "student_number": user.student_number}
+# ---------- Parent Dashboard ----------
+@app.get("/api/parent/dashboard")
+def get_parent_dashboard(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.role != "parent":
+        raise HTTPException(status_code=403, detail="Parent access only")
+
+    links = db.query(models.ParentChildLink).filter(models.ParentChildLink.parent_id == user.id).all()
+    children = []
+    total_balance = 0
+
+    for link in links:
+        learner = link.learner
+        if learner:
+            children.append({
+                "id": learner.id,
+                "name": learner.first_name,
+                "surname": learner.last_name,
+                "email": learner.email,
+                "grade": learner.grade_level or "N/A",
+                "school": learner.school or "N/A",
+                "average": "N/A",
+                "attendance": "N/A",
+            })
+
+    return {
+        "parent_name": f"{user.first_name} {user.last_name}",
+        "children": children,
+        "outstanding_balance": f"R {total_balance:,.2f}",
+    }
+
+# ---------- Tutor Dashboard ----------
+@app.get("/api/tutor/dashboard")
+def get_tutor_dashboard(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.role != "tutor":
+        raise HTTPException(status_code=403, detail="Tutor access only")
+
+    my_reports = db.query(models.LessonReport).filter(models.LessonReport.tutor_id == user.id).all()
+    total_lessons = len(my_reports)
+    total_earnings = total_lessons * 150
+
+    upcoming = db.query(models.LessonSession).filter(
+        models.LessonSession.tutor_email == user.email,
+        models.LessonSession.date_time >= datetime.utcnow()
+    ).order_by(models.LessonSession.date_time.asc()).limit(5).all()
+
+    return {
+        "tutor_name": f"{user.first_name} {user.last_name}",
+        "pending_earnings": f"R {total_earnings:,.2f}",
+        "completed_lessons": total_lessons,
+        "active_students": 0,
+        "rating": "N/A",
+        "upcoming_lessons": [
+            {
+                "id": s.id,
+                "student_name": s.student_email or "N/A",
+                "subject": s.subject,
+                "time": s.date_time.strftime("%H:%M") if s.date_time else "N/A",
+                "status": "ready",
+            } for s in upcoming
+        ],
+        "recent_reports": [
+            {
+                "id": r.id,
+                "student_name": r.student_name,
+                "subject": r.subject,
+                "topic_covered": r.topic_covered,
+                "student_performance": r.student_performance,
+                "created_at": r.created_at.strftime("%Y-%m-%d") if r.created_at else "N/A",
+            } for r in my_reports[:10]
+        ],
+    }
+
+@app.get("/api/tutor/students")
+def get_tutor_students(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.role != "tutor":
+        raise HTTPException(status_code=403, detail="Tutor access only")
+    return []
+
 # ---------- Super Admin Overview ----------
 
 @app.get("/api/super-admin/overview")
