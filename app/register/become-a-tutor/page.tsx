@@ -34,7 +34,7 @@ export default function TutorApply() {
           email: formData.email,
           password: formData.password,
           role: 'tutor',
-          school_id: 1
+          specialization: formData.specialization
         }),
       });
 

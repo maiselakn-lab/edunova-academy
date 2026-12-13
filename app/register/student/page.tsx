@@ -1,34 +1,17 @@
 "use client";
 
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import PublicNavbar from '@/components/layout/PublicNavbar';
 import { GraduationCap, Mail, Lock, User, Building2, ArrowRight, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export default function StudentRegister() {
   const router = useRouter();
-  const [formData, setFormData] = useState({ firstName: '', lastName: '', email: '', password: '', schoolId: '' });
-  const [schools, setSchools] = useState<any[]>([]);
+  const [formData, setFormData] = useState({ firstName: '', lastName: '', email: '', password: '', institution: '' });
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isLoadingSchools, setIsLoadingSchools] = useState(true);
-
-  useEffect(() => {
-    const fetchSchools = async () => {
-      try {
-        const response = await fetch('https://edunova-academy-qkk5.onrender.com/api/schools');
-        if (response.ok) {
-          const data = await response.json();
-          setSchools(data);
-          if (data.length > 0) setFormData(prev => ({ ...prev, schoolId: data[0].id.toString() }));
-        }
-      } catch (err) { console.error(err); } 
-      finally { setIsLoadingSchools(false); }
-    };
-    fetchSchools();
-  }, []);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault(); setError(''); setIsLoading(true);
@@ -37,8 +20,12 @@ export default function StudentRegister() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          first_name: formData.firstName, last_name: formData.lastName, email: formData.email,
-          password: formData.password, role: 'student', school_id: parseInt(formData.schoolId)
+          first_name: formData.firstName,
+          last_name: formData.lastName,
+          email: formData.email,
+          password: formData.password,
+          role: 'student',
+          institution: formData.institution
         }),
       });
       const data = await response.json();
@@ -82,9 +69,7 @@ export default function StudentRegister() {
               <label className="block text-sm font-bold text-brand-navy mb-2">Institution</label>
               <div className="relative">
                 <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                <select required value={formData.schoolId} onChange={(e) => setFormData({...formData, schoolId: e.target.value})} className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-sky text-gray-600" disabled={isLoadingSchools}>
-                  {isLoadingSchools ? <option>Loading institutions...</option> : schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
-                </select>
+                <input type="text" required value={formData.institution} onChange={(e) => setFormData({...formData, institution: e.target.value})} placeholder="e.g. VUT, Majuba TVET College" className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-sky" />
               </div>
             </div>
             <div>

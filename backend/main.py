@@ -90,15 +90,15 @@ class LoginRequest(BaseModel):
     role: Optional[str] = None
 
 class UserCreate(BaseModel):
+    first_name: str
+    last_name: str
     email: EmailStr
-    first_name: str = Field(min_length=1, max_length=100)
-    last_name: str = Field(min_length=1, max_length=100)
+    password: str
     role: str
-    password: str = Field(min_length=6, max_length=128)
-    grade: Optional[str] = None
-    faculty: Optional[str] = None
-    qualification: Optional[str] = None
-    nqf_level: Optional[str] = None
+    school_id: Optional[int] = None
+    school: Optional[str] = None          # For learners
+    institution: Optional[str] = None     # For students
+    specialization: Optional[str] = None  # For tutors
 
 class UserStatusUpdate(BaseModel):
     is_active: bool
@@ -170,6 +170,7 @@ class LearnerProfileUpdate(BaseModel):
     nqf_level: Optional[str] = None
 
 # ---------- Health & Auth ----------
+# ---------- Health & Auth ----------
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "edunova-api", "environment": APP_ENV}
@@ -198,11 +199,60 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         },
     }
 
+@app.post("/api/signup")
+def signup(user: UserCreate, db: Session = Depends(get_db)):
+    # 1. Check if email already exists
+    db_user = db.query(models.User).filter(func.lower(models.User.email) == user.email.lower()).first()
+    if db_user:
+        raise HTTPException(status_code=400, detail="Email already registered")
+
+    # 2. Hash the password
+    hashed_pw = pwd_context.hash(user.password)
+
+    # 3. Generate link code and student number
+    link_code = None
+    student_number = None
+    
+    if user.role == "learner":
+        link_code = f"LNK-{random.randint(1000, 9999)}"
+        while db.query(models.User).filter(models.User.link_code == link_code).first():
+            link_code = f"LNK-{random.randint(1000, 9999)}"
+            
+    if user.role in ["learner", "student"]:
+        student_number = f"EDN-{datetime.utcnow().year}-{secrets.token_hex(3).upper()}"
+        while db.query(models.User).filter(models.User.student_number == student_number).first():
+            student_number = f"EDN-{datetime.utcnow().year}-{secrets.token_hex(3).upper()}"
+
+    # 4. Create the user with the new fields
+    new_user = models.User(
+        first_name=user.first_name,
+        last_name=user.last_name,
+        email=user.email.lower(),
+        hashed_password=hashed_pw,
+        role=user.role,
+        school_id=user.school_id,
+        school=user.school,             # For learners
+        institution=user.institution,   # For students
+        subjects=user.specialization,   # For tutors
+        link_code=link_code,
+        student_number=student_number
+    )
+    
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    
+    return {
+        "message": "User created successfully",
+        "user": new_user.email,
+        "link_code": link_code,
+        "student_number": student_number
+    }
+
 @app.get("/api/me")
 def me(user: models.User = Depends(get_current_user)):
     return {"id": user.id, "email": user.email, "first_name": user.first_name,
             "last_name": user.last_name, "role": user.role}
-
 # ---------- Helpers ----------
 def settings_dict(s):
     return {

@@ -1,34 +1,17 @@
 "use client";
 
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import PublicNavbar from '@/components/layout/PublicNavbar';
-import { Users, Mail, Lock, User, Building2, ArrowRight, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Users, Mail, Lock, User, ArrowRight, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export default function ParentRegister() {
   const router = useRouter();
-  const [formData, setFormData] = useState({ firstName: '', lastName: '', email: '', password: '', schoolId: '' });
-  const [schools, setSchools] = useState<any[]>([]);
+  const [formData, setFormData] = useState({ firstName: '', lastName: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isLoadingSchools, setIsLoadingSchools] = useState(true);
-
-  useEffect(() => {
-    const fetchSchools = async () => {
-      try {
-        const response = await fetch('https://edunova-academy-qkk5.onrender.com/api/schools');
-        if (response.ok) {
-          const data = await response.json();
-          setSchools(data);
-          if (data.length > 0) setFormData(prev => ({ ...prev, schoolId: data[0].id.toString() }));
-        }
-      } catch (err) { console.error(err); } 
-      finally { setIsLoadingSchools(false); }
-    };
-    fetchSchools();
-  }, []);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault(); setError(''); setIsLoading(true);
@@ -37,8 +20,11 @@ export default function ParentRegister() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          first_name: formData.firstName, last_name: formData.lastName, email: formData.email,
-          password: formData.password, role: 'parent', school_id: parseInt(formData.schoolId)
+          first_name: formData.firstName,
+          last_name: formData.lastName,
+          email: formData.email,
+          password: formData.password,
+          role: 'parent'
         }),
       });
       const data = await response.json();
@@ -77,15 +63,6 @@ export default function ParentRegister() {
             <div>
               <label className="block text-sm font-bold text-brand-navy mb-2">Email Address</label>
               <div className="relative"><Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} /><input type="email" required value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} placeholder="parent@example.com" className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-navy" /></div>
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-brand-navy mb-2">Institution</label>
-              <div className="relative">
-                <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                <select required value={formData.schoolId} onChange={(e) => setFormData({...formData, schoolId: e.target.value})} className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-navy text-gray-600" disabled={isLoadingSchools}>
-                  {isLoadingSchools ? <option>Loading institutions...</option> : schools.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
-                </select>
-              </div>
             </div>
             <div>
               <label className="block text-sm font-bold text-brand-navy mb-2">Password</label>
