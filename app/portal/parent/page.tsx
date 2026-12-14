@@ -5,10 +5,8 @@ import { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
   Home, Users, CreditCard, MessageSquare, Settings, LogOut,
-  Bell, Menu, PlayCircle, Star, Award, Target, ArrowRight,
-  BookOpen, DollarSign, Clock, CheckCircle2, TrendingUp,
-  Video, Upload, Save, X, User, Wallet, ShieldCheck, GraduationCap,
-  Sparkles, Plus, FolderOpen, Link as LinkIcon, AlertCircle,
+  Bell, Menu, Star, DollarSign, CheckCircle2, TrendingUp,
+  Upload, Save, X, ShieldCheck, Link as LinkIcon, AlertCircle,
   Heart, Send
 } from "lucide-react";
 
@@ -21,12 +19,10 @@ export default function ParentDashboard() {
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Active Tab
   const [activeTab, setActiveTab] = useState<
     "dashboard" | "children" | "communication" | "finance" | "settings"
   >("dashboard");
 
-  // Link Child State
   const [linkCode, setLinkCode] = useState("");
   const [linkError, setLinkError] = useState("");
   const [linkSuccess, setLinkSuccess] = useState(false);
