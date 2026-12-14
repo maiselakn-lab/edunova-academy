@@ -7,15 +7,15 @@ const nextConfig: NextConfig = {
     "127.0.0.1",
   ],
 
+  // Top-level in Next 16 (not under experimental)
+  turbopackFileSystemCacheForBuild: false,
+
   experimental: {
     agentFeedback: true,
-
-    // Force static generation to run in a child process where
-    // NODE_OPTIONS is respected instead of a worker thread.
     workerThreads: false,
-
-    // Use only 1 static-generation worker.
     cpus: 1,
+    staticGenerationMaxConcurrency: 1,
+    staticGenerationMinPagesPerWorker: 50,
   },
 
   cacheComponents: true,
