@@ -7,11 +7,9 @@ const nextConfig: NextConfig = {
     "127.0.0.1",
   ],
 
-  // Top-level in Next 16 (not under experimental)
-  turbopackFileSystemCacheForBuild: false,
-
   experimental: {
     agentFeedback: true,
+    turbopackFileSystemCacheForBuild: false,
     workerThreads: false,
     cpus: 1,
     staticGenerationMaxConcurrency: 1,
