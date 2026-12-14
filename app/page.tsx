@@ -42,8 +42,8 @@ export default function Home() {
                 <Link href="/register" className="bg-brand-gold text-brand-navy px-8 py-4 rounded-sm font-bold text-lg hover:bg-yellow-500 transition-all shadow-lg text-center flex items-center justify-center gap-2">
                   Apply for Admission <ArrowRight size={20} />
                 </Link>
-                <Link href="/courses" className="bg-white/10 backdrop-blur-md border border-white/30 text-white px-8 py-4 rounded-sm font-bold text-lg hover:bg-white hover:text-brand-navy transition-all text-center">
-                  Explore Programmes
+                <Link href="/tutoring" className="bg-white/10 backdrop-blur-md border border-white/30 text-white px-8 py-4 rounded-sm font-bold text-lg hover:bg-white hover:text-brand-navy transition-all text-center">
+                  Book a Tutor
                 </Link>
               </div>
             </div>
@@ -79,17 +79,17 @@ export default function Home() {
           <div className="max-w-[1400px] mx-auto px-6 sm:px-12 lg:px-16 text-center">
             <h2 className="text-3xl md:text-4xl font-serif font-bold text-brand-navy mb-12">What would you like to do today?</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-              <Link href="/academies" className="group p-8 border border-gray-200 rounded-xl hover:border-brand-royal hover:shadow-xl transition-all duration-300 bg-white">
+              <Link href="/tutoring" className="group p-8 border border-gray-200 rounded-xl hover:border-brand-royal hover:shadow-xl transition-all duration-300 bg-white">
                 <BookOpen className="mx-auto text-brand-royal mb-4 group-hover:scale-110 transition-transform" size={40} />
                 <h3 className="text-lg font-bold text-brand-navy mb-2">Learn</h3>
                 <p className="text-sm text-gray-500">Access subjects, lessons and study materials.</p>
               </Link>
-              <Link href="/tutors" className="group p-8 border border-gray-200 rounded-xl hover:border-brand-royal hover:shadow-xl transition-all duration-300 bg-white">
+              <Link href="/tutoring" className="group p-8 border border-gray-200 rounded-xl hover:border-brand-royal hover:shadow-xl transition-all duration-300 bg-white">
                 <Search className="mx-auto text-brand-royal mb-4 group-hover:scale-110 transition-transform" size={40} />
-                <h3 className="text-lg font-bold text-brand-navy mb-2">Find a Tutor</h3>
+                <h3 className="text-lg font-bold text-brand-navy mb-2">Book Tutor</h3>
                 <p className="text-sm text-gray-500">Connect with qualified academic tutors.</p>
               </Link>
-              <Link href="/courses" className="group p-8 border border-gray-200 rounded-xl hover:border-brand-royal hover:shadow-xl transition-all duration-300 bg-white">
+              <Link href="/tutoring" className="group p-8 border border-gray-200 rounded-xl hover:border-brand-royal hover:shadow-xl transition-all duration-300 bg-white">
                 <GraduationCap className="mx-auto text-brand-royal mb-4 group-hover:scale-110 transition-transform" size={40} />
                 <h3 className="text-lg font-bold text-brand-navy mb-2">Programmes</h3>
                 <p className="text-sm text-gray-500">Explore academic and professional programmes.</p>
@@ -148,17 +148,17 @@ export default function Home() {
                 <h2 className="text-3xl md:text-5xl font-serif font-bold text-brand-navy mb-4">Our Academic Faculties</h2>
                 <p className="text-lg text-gray-600">Structured educational pathways for every stage of your academic journey, guided by verified professionals.</p>
               </div>
-              <Link href="/academies" className="mt-6 md:mt-0 bg-brand-navy text-white px-6 py-3 rounded-sm font-bold hover:bg-opacity-90 transition-colors flex items-center gap-2">
-                View All Faculties <ArrowRight size={18} />
+              <Link href="/tutoring" className="mt-6 md:mt-0 bg-brand-navy text-white px-6 py-3 rounded-sm font-bold hover:bg-opacity-90 transition-colors flex items-center gap-2">
+                Book a Tutor <ArrowRight size={18} />
               </Link>
             </div>
             
             <div className="grid md:grid-cols-2 gap-8">
               {[
-                { title: "Primary Academy", desc: "Foundational education focusing on literacy, numeracy, and core academic development for young learners (Grades R-7).", icon: <BookOpen size={32} />, href: "/academies/primary" },
-                { title: "Secondary Academy", desc: "Comprehensive high school support, examination preparation, and subject-specific tutoring for Grades 8-12.", icon: <GraduationCap size={32} />, href: "/academies/secondary" },
-                { title: "College & TVET", desc: "Technical and vocational education support, engineering fundamentals, and specialised college modules.", icon: <Building2 size={32} />, href: "/academies/college" },
-                { title: "University & Research", desc: "Advanced academic assistance, statistical analysis, postgraduate support, and comprehensive research guidance.", icon: <Microscope size={32} />, href: "/academies/university" },
+                { title: "Primary Academy", desc: "Foundational education focusing on literacy, numeracy, and core academic development for young learners (Grades R-7).", icon: <BookOpen size={32} />, href: "/tutoring" },
+                { title: "Secondary Academy", desc: "Comprehensive high school support, examination preparation, and subject-specific tutoring for Grades 8-12.", icon: <GraduationCap size={32} />, href: "/tutoring" },
+                { title: "College & TVET", desc: "Technical and vocational education support, engineering fundamentals, and specialised college modules.", icon: <Building2 size={32} />, href: "/tutoring" },
+                { title: "University & Research", desc: "Advanced academic assistance, statistical analysis, postgraduate support, and comprehensive research guidance.", icon: <Microscope size={32} />, href: "/research" },
               ].map((faculty, i) => (
                 <div key={i} className="group bg-brand-grey p-10 rounded-lg shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 border border-gray-200">
                   <div className="flex flex-col md:flex-row items-start gap-6">
@@ -169,7 +169,7 @@ export default function Home() {
                       <h3 className="text-2xl font-serif font-bold text-brand-navy mb-3">{faculty.title}</h3>
                       <p className="text-gray-600 mb-6 leading-relaxed">{faculty.desc}</p>
                       <Link href={faculty.href} className="text-sm font-bold text-brand-royal uppercase tracking-widest flex items-center gap-2 group-hover:gap-4 transition-all">
-                        Explore Programmes <ArrowRight size={16} />
+                        Explore <ArrowRight size={16} />
                       </Link>
                     </div>
                   </div>
@@ -272,7 +272,6 @@ export default function Home() {
                   <p className="text-brand-sky font-bold tracking-wider uppercase text-xs">Powered by AcadCoreOS</p>
                 </div>
                 
-                {/* FIXED VISIBILITY HERE */}
                 <div className="text-3xl md:text-5xl font-serif font-bold mb-6 leading-tight text-white">
                   The Intelligent OS for <span className="text-brand-gold">Modern Schools.</span>
                 </div>
@@ -368,7 +367,7 @@ export default function Home() {
               <h4 className="text-white font-bold mb-6 uppercase text-sm tracking-wider font-serif">Quick Links</h4>
               <ul className="space-y-3 text-sm">
                 <li><Link href="/about" className="hover:text-brand-gold transition-colors">About the Academy</Link></li>
-                <li><Link href="/admissions" className="hover:text-brand-gold transition-colors">Admissions</Link></li>
+                <li><Link href="/register" className="hover:text-brand-gold transition-colors">Admissions</Link></li>
                 <li><Link href="/tutoring" className="hover:text-brand-gold transition-colors">Online Tutoring</Link></li>
                 <li><Link href="/research" className="hover:text-brand-gold transition-colors">Research Support</Link></li>
                 <li><Link href="/become-a-tutor" className="hover:text-brand-gold transition-colors">Tutor Careers</Link></li>
@@ -378,7 +377,7 @@ export default function Home() {
               <h4 className="text-white font-bold mb-6 uppercase text-sm tracking-wider font-serif">Governance</h4>
               <ul className="space-y-3 text-sm">
                 <li><Link href="/popia" className="hover:text-brand-gold transition-colors">POPIA Compliance</Link></li>
-                <li><Link href="/privacy" className="hover:text-brand-gold transition-colors">Privacy Policy</Link></li>
+                <li><Link href="/terms" className="hover:text-brand-gold transition-colors">Privacy Policy</Link></li>
                 <li><Link href="/terms" className="hover:text-brand-gold transition-colors">Terms of Use</Link></li>
                 <li><Link href="/audit" className="hover:text-brand-gold transition-colors">Audit & Annual Reports</Link></li>
               </ul>
